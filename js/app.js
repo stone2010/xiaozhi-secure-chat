@@ -1,6 +1,6 @@
-import { deriveRoomKey, encryptPayload, decryptPayload } from "./crypto.js?v=20261220i";
-import { XiaoZhiAIAdapter } from "./adapters/xiaozhi-ai-adapter.js?v=20261220i";
-import { XiaoZhiVoiceAdapter } from "./adapters/xiaozhi-voice-adapter.js?v=20261220i";
+import { deriveRoomKey, encryptPayload, decryptPayload } from "./crypto.js?v=20261220j";
+import { XiaoZhiAIAdapter } from "./adapters/xiaozhi-ai-adapter.js?v=20261220j";
+import { XiaoZhiVoiceAdapter } from "./adapters/xiaozhi-voice-adapter.js?v=20261220j";
 
 const SUPABASE_URL = "https://bbfxexlojtsnbzlidnvg.supabase.co";
 const SUPABASE_KEY = "sb_publishable_QeK3aWjo-8xWJkb52_Izqw_GnZABhLp";
@@ -15,8 +15,8 @@ let session = null;
 let signedInUserId = null;
 let profile = null;
 const roomKeys = new Map();
-let currentRoomId = "main-room";
-let currentRoomName = "全部消息";
+let currentRoomId = null;
+let currentRoomName = "";
 let friends = [];
 let requests = [];
 let realtimeChannel = null;
@@ -64,12 +64,12 @@ function setSidebarOpen(open) {
 
 function switchView(view) {
   $("roomMain").hidden = view !== "room";
+  $("pickerMain").hidden = view !== "picker";
   $("aiMain").hidden = view !== "ai";
   $("friendsMain").hidden = view !== "friends";
-  $("navChatBtn").classList.toggle("active", view === "room");
+  $("navChatBtn").classList.toggle("active", view === "room" || view === "picker");
   $("navAiBtn").classList.toggle("active", view === "ai");
   $("navFriendsBtn").classList.toggle("active", view === "friends");
-  $("recentChatsSection").hidden = view !== "room";
   setSidebarOpen(false);
   if (view === "ai") $("aiInput").focus();
 }
@@ -128,7 +128,10 @@ async function handleAuthSubmit(e) {
   const password = $("authPassword").value;
   const errorEl = $("authError");
   errorEl.textContent = "";
-  if (!email || !password) { errorEl.textContent = "请填写邮箱和密码"; return; }
+  if (!email || !password) {
+    errorEl.textContent = authMode === "login" ? "请填写账号和密码" : "请填写邮箱和密码";
+    return;
+  }
 
   try {
     if (authMode === "register") {
@@ -202,16 +205,20 @@ async function onSignedIn() {
   if (boot) boot.hidden = true;
   $("authGate").hidden = true;
   $("appShell").hidden = false;
-  $("sidebarUser").textContent = profile?.display_name || profile?.username || "已登录";
+  const displayName = profile?.display_name || profile?.username || "已登录";
+  $("sidebarUser").textContent = displayName;
+  $("sidebarUserAvatar").textContent = displayName.slice(0, 1);
+  $("sidebarUsername").textContent = profile?.username ? `@${profile.username}` : "";
   $("headerRoomName").textContent = "好友聊天";
   $("roomComposerWrap").hidden = true;
+  $("friendHint").textContent = "";
+  $("friendSearchInput").value = "";
   currentRoomId = null;
-  currentRoomName = "好友聊天";
+  currentRoomName = "";
   await Promise.all([loadSocial(), loadPairing()]);
   renderAiMessages();
   subscribeRealtime();
-  if (friends.length) startChatWithFriend(friends[0]);
-  else switchView("friends");
+  switchView(friends.length ? "picker" : "friends");
 }
 
 async function logout() {
@@ -223,6 +230,13 @@ async function logout() {
   friends = [];
   requests = [];
   aiMessages = [];
+  currentRoomId = null;
+  currentRoomName = "";
+  roomKeys.clear();
+  closeAiCall();
+  $("roomComposerWrap").hidden = true;
+  $("friendHint").textContent = "";
+  $("friendSearchInput").value = "";
   $("friendBadge").hidden = true;
   $("friendBadgeInline").hidden = true;
   showAuth();
@@ -244,13 +258,15 @@ function subscribeRealtime() {
 }
 
 async function loadMessages() {
-  if (!sb || !currentRoomId) {
+  const roomId = currentRoomId;
+  if (!sb || !roomId) {
     $("messagesList").innerHTML = "";
     $("roomEmpty").hidden = false;
     return;
   }
   const { data, error } = await sb.from("messages")
-    .select("*").eq("room_id", currentRoomId).order("created_at", { ascending: true }).limit(100);
+    .select("*").eq("room_id", roomId).order("created_at", { ascending: true }).limit(100);
+  if (roomId !== currentRoomId) return;
   if (error) { showToast(`消息加载失败：${error.message}`); return; }
   const list = $("messagesList");
   list.innerHTML = "";
@@ -273,7 +289,7 @@ async function appendMessage(row) {
   el.className = `msg-row ${mine ? "me" : "friend"}`;
   el.dataset.id = row.id;
   el.innerHTML = `
-    <div class="msg-avatar ${mine ? "me" : "friend"}">${mine ? "我" : senderName.slice(0, 1)}</div>
+    <div class="msg-avatar ${mine ? "me" : "friend"}">${mine ? "我" : escapeHtml(senderName.slice(0, 1))}</div>
     <div class="msg-col">
       ${mine ? "" : `<div class="msg-sender"><span>${escapeHtml(senderName)}</span></div>`}
       <div class="msg-bubble">${escapeHtml(text)}</div>
@@ -337,7 +353,7 @@ async function loadSocial() {
 
   renderFriends();
   renderRequests();
-  renderRecentChats();
+  renderPicker();
 }
 
 function renderFriends() {
@@ -373,8 +389,32 @@ async function sendFriendRequest() {
   if (!username) { hint.textContent = "请输入用户名"; return; }
   const { data: target, error } = await sb.from("profiles").select("id,username").eq("username", username).maybeSingle();
   if (error || !target) { hint.textContent = "找不到这个用户名"; return; }
-  if (target.id === session.user.id) { hint.textContent = "不能添加自己"; return; }
-  const { error: insErr } = await sb.from("friend_requests").insert({ from_user: session.user.id, to_user: target.id });
+  const me = session.user.id;
+  if (target.id === me) { hint.textContent = "不能添加自己"; return; }
+
+  const pair = [me, target.id].sort();
+  const { data: existingFriend } = await sb.from("friends")
+    .select("user_a").eq("user_a", pair[0]).eq("user_b", pair[1]).maybeSingle();
+  if (existingFriend) { hint.textContent = "已经是好友了"; return; }
+
+  const { data: existingReqs, error: exErr } = await sb.from("friend_requests")
+    .select("id,from_user,to_user,status")
+    .or(`and(from_user.eq.${me},to_user.eq.${target.id}),and(from_user.eq.${target.id},to_user.eq.${me})`);
+  if (exErr) { hint.textContent = exErr.message; return; }
+
+  const incoming = existingReqs?.find((r) => r.from_user === target.id && r.to_user === me && r.status === "pending");
+  if (incoming) {
+    await respondRequest(incoming.id, "accepted");
+    $("friendSearchInput").value = "";
+    hint.textContent = "已添加为好友";
+    return;
+  }
+  if (existingReqs?.some((r) => r.from_user === me && r.to_user === target.id)) {
+    hint.textContent = "已经申请过了";
+    return;
+  }
+
+  const { error: insErr } = await sb.from("friend_requests").insert({ from_user: me, to_user: target.id });
   if (insErr) { hint.textContent = insErr.message.includes("duplicate") ? "已经申请过了" : insErr.message; return; }
   $("friendSearchInput").value = "";
   hint.textContent = "申请已发送";
@@ -401,33 +441,30 @@ function startChatWithFriend(friend) {
   currentRoomId = dmRoomId(friend.id);
   currentRoomName = friend.display_name || friend.username;
   $("headerRoomName").textContent = currentRoomName;
+  $("headerAvatar").textContent = currentRoomName.slice(0, 1);
+  $("messagesList").innerHTML = "";
+  $("roomEmpty").hidden = true;
   $("roomComposerWrap").hidden = false;
-  localStorage.setItem("xz_link_last_room", JSON.stringify({ id: currentRoomId, name: currentRoomName }));
   switchView("room");
   loadMessages();
 }
 
-function renderRecentChats() {
-  const box = $("recentChats");
+function renderPicker() {
+  const box = $("friendPickerList");
   box.innerHTML = "";
-  if (!friends.length) {
-    const hint = document.createElement("p");
-    hint.className = "friend-hint";
-    hint.textContent = "还没有好友，先去添加一位。";
-    box.appendChild(hint);
-    const go = document.createElement("button");
-    go.className = "nav-item subtle";
-    go.type = "button";
-    go.dataset.goto = "friends";
-    go.textContent = "去找好友";
-    box.appendChild(go);
-    return;
-  }
+  $("pickerEmpty").hidden = friends.length > 0;
   for (const f of friends) {
+    const name = f.display_name || f.username;
     const btn = document.createElement("button");
-    btn.className = `recent-chat ${currentRoomId === dmRoomId(f.id) ? "active" : ""}`;
     btn.type = "button";
-    btn.textContent = f.display_name || f.username;
+    btn.className = "picker-row";
+    btn.innerHTML = `
+      <div class="robot-avatar">${escapeHtml(name.slice(0, 1))}</div>
+      <div class="picker-meta">
+        <div class="picker-name">${escapeHtml(name)}</div>
+        <div class="picker-username">@${escapeHtml(f.username)}</div>
+      </div>
+      <svg class="picker-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
     btn.addEventListener("click", () => startChatWithFriend(f));
     box.appendChild(btn);
   }
@@ -471,7 +508,6 @@ function renderAiMessages() {
         <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="4"/><path d="M12 3v4"/><circle cx="9.5" cy="13" r="1.3" fill="currentColor" stroke="none"/><circle cx="14.5" cy="13" r="1.3" fill="currentColor" stroke="none"/></svg>
       </div>
       <h2>你好，我是小智</h2>
-      <p>打字聊天，或者点右上角电话直接和我说话。<br />免费模型，回复会比较简短。</p>
       <div class="ai-suggestions">
         <button type="button" data-suggest="你好呀">你好呀</button>
         <button type="button" data-suggest="给我讲个冷笑话">讲个冷笑话</button>
@@ -496,7 +532,6 @@ async function sendAiMessage(text) {
   $("aiInput").value = "";
   $("aiInput").style.height = "auto";
   $("aiSendBtn").disabled = true;
-  $("aiStatus").textContent = "小智思考中…";
   aiMessages.push({ role: "user", text: trimmed });
   renderAiMessages();
   const typing = document.createElement("div");
@@ -511,7 +546,6 @@ async function sendAiMessage(text) {
   } finally {
     aiBusy = false;
     $("aiSendBtn").disabled = false;
-    $("aiStatus").textContent = "免费模型";
     renderAiMessages();
     $("aiInput").focus();
   }
@@ -521,7 +555,7 @@ async function openAiCall() {
   if (aiVoice) return;
   $("aiCallOverlay").hidden = false;
   $("aiCallStatus").textContent = "正在连接…";
-  $("aiSubtitle").textContent = "接通后直接说话即可";
+  $("aiSubtitle").textContent = "接通后直接说话";
   $("aiCallTimer").textContent = "00:00";
   $("aiMuteBtn").classList.remove("muted");
   aiMuted = false;
@@ -566,6 +600,7 @@ function bindEvents() {
     applyTheme(next);
   });
   $("openSidebarBtn").addEventListener("click", () => setSidebarOpen(true));
+  $("openSidebarBtnPicker").addEventListener("click", () => setSidebarOpen(true));
   $("openSidebarBtnAi").addEventListener("click", () => setSidebarOpen(true));
   $("openSidebarBtnFriends").addEventListener("click", () => setSidebarOpen(true));
   $("closeSidebarBtn").addEventListener("click", () => setSidebarOpen(false));
@@ -582,8 +617,10 @@ function bindEvents() {
       showToast("先添加好友，再开始聊天");
       return;
     }
-    if (!currentRoomId) startChatWithFriend(friends[0]);
-    else switchView("room");
+    switchView("picker");
+  });
+  $("chatBackBtn").addEventListener("click", () => {
+    switchView(friends.length ? "picker" : "friends");
   });
   $("navAiBtn").addEventListener("click", () => switchView("ai"));
   $("navFriendsBtn").addEventListener("click", () => switchView("friends"));
@@ -622,15 +659,11 @@ function bindEvents() {
   });
   $("aiCallBtn").addEventListener("click", openAiCall);
   $("aiCallShortcutBtn").addEventListener("click", openAiCall);
-  $("headerCallBtn").addEventListener("click", openAiCall);
   $("aiHangupBtn").addEventListener("click", closeAiCall);
   $("aiMuteBtn").addEventListener("click", () => {
     aiMuted = !aiMuted;
     aiVoice?.setMuted(aiMuted);
     $("aiMuteBtn").classList.toggle("muted", aiMuted);
-  });
-  $("callSpeakerBtn").addEventListener("click", () => {
-    showToast("声音将从设备扬声器播放");
   });
 
   document.addEventListener("click", (e) => {

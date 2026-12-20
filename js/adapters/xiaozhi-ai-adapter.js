@@ -29,6 +29,33 @@ export class XiaoZhiAIAdapter {
     if (!response.ok || !data?.ok) {
       throw new Error(data?.error || `小智服务请求失败 (${response.status})`);
     }
-    return data.reply || "";
+    return cleanReply(data.reply || "");
   }
+}
+
+// Hide any raw tool-call or system-style lines the upstream model may leak.
+function isInternalLine(line) {
+  if (!line) return true;
+  if (line.startsWith("%")) return true;
+  if (/^<\/?tool_call\b/i.test(line)) return true;
+  if (/^(?:system|assistant|user|developer)\s*[:：]/i.test(line)) return true;
+  if (/^(?:系统|助手|用户|开发者)(?:提示词?|消息|指令)?\s*[:：]/.test(line)) return true;
+  if (/^(?:工具调用|调用工具|工具结果|系统提示|系统消息|思考过程)\s*[:：]?/.test(line)) return true;
+  if (/^(?:thought|action|action input|observation|tool call)\s*[:：]/i.test(line)) return true;
+  if (/^```/.test(line)) return true;
+  if (/^[a-zA-Z_][A-Za-z0-9_]*\s*\(.*\)\s*;?$/.test(line)) return true;
+  if (/^(?:get|set|search|query|call|invoke|use)_[a-z0-9_]+\b/i.test(line)) return true;
+  if (/^\{.*"(?:name|arguments|tool|function|parameters)"\s*:/i.test(line)) return true;
+  return false;
+}
+
+function cleanReply(text) {
+  return String(text || "")
+    .replace(/<tool_call>[\s\S]*?<\/tool_call>/gi, "")
+    .replace(/<\|[^|]*\|>/g, "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !isInternalLine(line))
+    .join("\n")
+    .trim();
 }
