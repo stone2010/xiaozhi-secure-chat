@@ -168,7 +168,7 @@ export class XiaoZhiVoiceAdapter {
             if (bytes.byteLength) this.ws.send(bytes);
           }
         } catch { /* ignore transient send errors */ } finally {
-          chunk.close();
+          chunk.close?.();
         }
       },
       error: (err) => this.onStatus(`音频编码错误：${err.message}`),
@@ -247,7 +247,7 @@ export class XiaoZhiVoiceAdapter {
         data: new Uint8Array(data),
       });
       this.decoder.decode(chunk);
-      chunk.close();
+      chunk.close?.();
     } catch { /* ignore malformed frames */ }
   }
 
@@ -264,7 +264,7 @@ export class XiaoZhiVoiceAdapter {
       const start = Math.max(this.playCtx.currentTime, this.nextPlayTime);
       source.start(start);
       this.nextPlayTime = start + frames / 24000;
-      chunk.close();
+      chunk.close?.();
     } catch { /* ignore playback errors */ }
   }
 
