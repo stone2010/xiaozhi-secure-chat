@@ -1,17 +1,39 @@
 /**
  * Native XiaoZhi voice call adapter.
  *
- * Protocol notes (xiaozhi-esp32 websocket, version 1):
- *  - JSON text frames carry control messages (hello / listen / stt / tts / error).
- *  - Binary frames carry raw Opus packets, 16 kHz mono, 60 ms (960 samples) uplink.
- *  - The server hello may contain a session_id; include it on control messages.
- *  - IMPORTANT: EncodedAudioChunk has no `.data` property in browsers. Use
- *    `copyTo()` to obtain the encoded bytes. Sending `chunk.data` sends the
- *    string "undefined" as a text frame and the server drops the connection.
+ * The free XiaoZhi server always negotiates Opus, even if the client hello asks
+ * for PCM. Its uplink decoder is fixed at 16 kHz mono, 60 ms frames (960
+ * samples). Browser WebCodecs emits 20 ms Opus packets, which the server
+ * silently drops. This adapter therefore uses a real libopus WASM encoder to
+ * produce exactly one 60 ms packet per frame.
+ *
+ * Protocol:
+ *   - JSON text frames: hello / listen / stt / tts / llm / error
+ *   - Binary frames: raw Opus packets (uplink 16 kHz, downlink rate from hello)
  */
+
+const UPLINK_RATE = 16000;
+const UPLINK_CHANNELS = 1;
+const UPLINK_FRAME_SAMPLES = 960; // 60 ms at 16 kHz
+const DOWNLINK_FRAME_MS = 60;
+
+function resampleTo16k(input, inputRate) {
+  if (!input.length) return input;
+  if (inputRate === UPLINK_RATE) return input;
+  const ratio = inputRate / UPLINK_RATE;
+  const outLength = Math.round(input.length / ratio);
+  const out = new Float32Array(outLength);
+  for (let i = 0; i < outLength; i += 1) {
+    const pos = i * ratio;
+    const i0 = Math.floor(pos);
+    const i1 = Math.min(i0 + 1, input.length - 1);
+    const t = pos - i0;
+    out[i] = input[i0] * (1 - t) + input[i1] * t;
+  }
+  return out;
+}
+
 async function resumeCtx(ctx) {
-  // Some browsers keep the context suspended until a user gesture; never let
-  // the whole call setup hang waiting for resume().
   await Promise.race([
     ctx.resume().catch(() => {}),
     new Promise((resolve) => setTimeout(resolve, 3000)),
@@ -26,10 +48,14 @@ export class XiaoZhiVoiceAdapter {
     this.micStream = null;
     this.micCtx = null;
     this.playCtx = null;
-    this.encoder = null;
-    this.decoder = null;
     this.processor = null;
     this.silentGain = null;
+    this.codec = null;
+    this.encoder = null;
+    this.decoder = null;
+    this.uplinkBuffer = new Float32Array(0);
+    this.audioFormat = "opus";
+    this.downlinkRate = 24000;
     this.muted = false;
     this.speaking = false;
     this.stopped = false;
@@ -45,16 +71,27 @@ export class XiaoZhiVoiceAdapter {
     this.onState = onState || (() => {});
     this.stopped = false;
 
-    if (typeof AudioEncoder === "undefined" || typeof AudioDecoder === "undefined") {
-      throw new Error("当前浏览器不支持 WebCodecs 音频编解码，请使用最新版 Chrome 或 Edge");
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error("当前浏览器不支持麦克风采集，请在 HTTPS 页面或 localhost 打开");
     }
-    const encSupport = await AudioEncoder.isConfigSupported({
-      codec: "opus", sampleRate: 16000, numberOfChannels: 1,
-      bitrate: 32000, frameDuration: 60000,
-    });
-    if (!encSupport.supported) {
-      throw new Error("当前浏览器不支持 Opus 实时编码，请使用最新版 Chrome 或 Edge");
+
+    this.onStatus("正在准备语音编码…");
+    try {
+      this.codec = await import("../vendor/libopus-wasm.js");
+      this.encoder = await this.codec.createEncoder({
+        sampleRate: UPLINK_RATE,
+        channels: UPLINK_CHANNELS,
+        frameSize: UPLINK_FRAME_SAMPLES,
+        application: this.codec.Application.Audio,
+        bitrate: 32000,
+        complexity: 4,
+        signal: this.codec.Signal.Voice,
+        vbr: true,
+      });
+    } catch (err) {
+      throw new Error(`语音编码组件加载失败：${err?.message || err}`);
     }
+    if (this.stopped) return;
 
     this.ws = new WebSocket(this.endpoint);
     this.ws.binaryType = "arraybuffer";
@@ -73,10 +110,8 @@ export class XiaoZhiVoiceAdapter {
       );
 
       this.ws.onopen = () => this.onStatus("已连接，正在和小智握手…");
-
-      this.ws.onerror = () => {
+      this.ws.onerror = () =>
         finish(reject, new Error("小智语音服务连接失败，请检查网络后重试"));
-      };
 
       this.ws.onmessage = (event) => {
         if (typeof event.data === "string") {
@@ -85,6 +120,7 @@ export class XiaoZhiVoiceAdapter {
           this._handleMessage(msg);
           if (msg.type === "hello") {
             this.sessionId = msg.session_id || null;
+            this._configureDownlink(msg.audio_params);
             this.onStatus("已接通，直接说话就行");
             this._startAudio().then(
               () => finish(resolve),
@@ -93,7 +129,7 @@ export class XiaoZhiVoiceAdapter {
           }
           return;
         }
-        this._decodeAudio(event.data);
+        this._handleDownlinkAudio(event.data);
       };
 
       this.ws.onclose = (event) => {
@@ -106,21 +142,45 @@ export class XiaoZhiVoiceAdapter {
     });
   }
 
+  _configureDownlink(params) {
+    const rate = Number(params?.sample_rate);
+    if (rate >= 8000 && rate <= 48000) this.downlinkRate = rate;
+    this.audioFormat = String(params?.format || "opus").toLowerCase();
+
+    if (this.audioFormat === "opus" && this.codec) {
+      try {
+        this.decoder = this.codec.createDecoder({
+          sampleRate: this.downlinkRate,
+          channels: 1,
+        });
+      } catch (err) {
+        console.warn("Opus decoder init failed", err);
+      }
+    }
+  }
+
   _handleMessage(msg) {
     switch (msg.type) {
       case "stt":
-        if (msg.text) this.onSubtitle(`你：${msg.text}`, "user");
+        if (msg.text) {
+          this.onState("thinking");
+          this.onSubtitle(`你：${msg.text}`, "user");
+        }
         break;
       case "tts":
         if (msg.state === "start") {
           this.speaking = true;
+          this.uplinkBuffer = new Float32Array(0);
           this.onState("speaking");
-        } else if (msg.state === "sentence_start" && msg.text) {
+        } else if ((msg.state === "sentence_start" || msg.state === "sentence_end") && msg.text) {
           this.onSubtitle(`小智：${msg.text}`, "bot");
         } else if (msg.state === "stop") {
           this.speaking = false;
           this.onState("listening");
         }
+        break;
+      case "llm":
+        if (msg.text) this.onSubtitle(`小智：${msg.text}`, "bot");
         break;
       case "error":
         this.onStatus(`小智返回错误：${msg.message || "未知错误"}`);
@@ -137,10 +197,6 @@ export class XiaoZhiVoiceAdapter {
   }
 
   async _startAudio() {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error("当前浏览器不支持麦克风采集，请在 HTTPS 页面或 localhost 打开");
-    }
-
     try {
       this.micStream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
@@ -149,41 +205,16 @@ export class XiaoZhiVoiceAdapter {
       if (err?.name === "NotAllowedError" || err?.name === "PermissionDeniedError") {
         throw new Error("麦克风权限被拒绝，请点地址栏的麦克风图标允许后重试");
       }
-      if (err?.name === "NotFoundError") {
-        throw new Error("没有找到麦克风设备");
-      }
+      if (err?.name === "NotFoundError") throw new Error("没有找到麦克风设备");
       throw new Error(`无法访问麦克风：${err?.message || err}`);
     }
 
-    this.micCtx = new AudioContext({ sampleRate: 16000 });
+    this.micCtx = new AudioContext();
     await resumeCtx(this.micCtx);
 
-    this.encoder = new AudioEncoder({
-      output: (chunk) => {
-        try {
-          if (this.ws?.readyState === WebSocket.OPEN && !this.muted && !this.speaking) {
-            // EncodedAudioChunk exposes byteLength + copyTo(), NOT `.data`.
-            const bytes = new Uint8Array(chunk.byteLength);
-            chunk.copyTo(bytes);
-            if (bytes.byteLength) this.ws.send(bytes);
-          }
-        } catch { /* ignore transient send errors */ } finally {
-          chunk.close?.();
-        }
-      },
-      error: (err) => this.onStatus(`音频编码错误：${err.message}`),
-    });
-    this.encoder.configure({
-      codec: "opus",
-      sampleRate: 16000,
-      numberOfChannels: 1,
-      bitrate: 32000,
-      frameDuration: 60000,
-    });
-
     const source = this.micCtx.createMediaStreamSource(this.micStream);
-    // ScriptProcessor buffer sizes must be a power of two. We buffer into
-    // exact 960-sample (60 ms) frames below, matching XiaoZhi's Opus decoder.
+    // ScriptProcessor buffer size must be a power of two. We buffer and
+    // resample into exact 960-sample Opus frames before encoding.
     this.processor = this.micCtx.createScriptProcessor(1024, 1, 1);
     this.silentGain = this.micCtx.createGain();
     this.silentGain.gain.value = 0;
@@ -191,85 +222,88 @@ export class XiaoZhiVoiceAdapter {
     this.processor.connect(this.silentGain);
     this.silentGain.connect(this.micCtx.destination);
 
-    this.pending = new Float32Array(0);
     this.processor.onaudioprocess = (event) => {
-      if (this.stopped || this.muted || !this.encoder) return;
-      const input = event.inputBuffer.getChannelData(0);
-      const merged = new Float32Array(this.pending.length + input.length);
-      merged.set(this.pending, 0);
-      merged.set(input, this.pending.length);
-      let offset = 0;
-      while (merged.length - offset >= 960) {
-        const data = merged.slice(offset, offset + 960);
-        const audio = new AudioData({
-          format: "f32-planar",
-          sampleRate: 16000,
-          numberOfFrames: 960,
-          numberOfChannels: 1,
-          timestamp: Math.round(performance.now() * 1000),
-          data,
-        });
-        try { this.encoder.encode(audio); } catch { /* ignore transient errors */ }
-        audio.close();
-        offset += 960;
-      }
-      this.pending = merged.slice(offset);
+      if (this.stopped || this.muted || this.speaking) return;
+      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+      const channel = event.inputBuffer.getChannelData(0);
+      const pcm16k = resampleTo16k(channel, this.micCtx.sampleRate);
+      this._enqueueUplink(pcm16k);
     };
 
-    this.playCtx = new AudioContext({ sampleRate: 24000 });
+    try {
+      this.playCtx = new AudioContext({ sampleRate: this.downlinkRate });
+    } catch {
+      this.playCtx = new AudioContext();
+    }
     await resumeCtx(this.playCtx);
-    this.decoder = new AudioDecoder({
-      output: (chunk) => this._play(chunk),
-      error: (err) => this.onStatus(`音频解码错误：${err.message}`),
-    });
-    this.decoder.configure({
-      codec: "opus", sampleRate: 24000, numberOfChannels: 1,
-    });
 
-    // Tell the server we are live. Auto mode lets the server VAD decide when
-    // the user has finished a sentence.
+    // The official web client sends a wakeup detect first, then starts
+    // listening in auto mode (server-side VAD ends each turn).
+    this._sendControl({ type: "listen", state: "detect", text: "嘿，你好呀" });
     this._sendControl({ type: "listen", state: "start", mode: "auto" });
     this.onState("listening");
   }
 
-  /** Let the user end their turn explicitly if auto VAD is slow. */
-  finishSpeaking() {
-    this._sendControl({ type: "listen", state: "stop", mode: "auto" });
-    this.onState("thinking");
+  _enqueueUplink(samples) {
+    if (!samples.length || !this.encoder) return;
+    const merged = new Float32Array(this.uplinkBuffer.length + samples.length);
+    merged.set(this.uplinkBuffer, 0);
+    merged.set(samples, this.uplinkBuffer.length);
+
+    let offset = 0;
+    while (merged.length - offset >= UPLINK_FRAME_SAMPLES) {
+      const frame = merged.subarray(offset, offset + UPLINK_FRAME_SAMPLES);
+      try {
+        const packet = this.encoder.encodeFloat(frame);
+        if (packet?.length && this.ws?.readyState === WebSocket.OPEN) {
+          this.ws.send(packet);
+        }
+      } catch (err) {
+        console.warn("Opus encode failed", err);
+      }
+      offset += UPLINK_FRAME_SAMPLES;
+    }
+    this.uplinkBuffer = merged.slice(offset);
   }
 
-  _decodeAudio(data) {
-    if (!this.decoder || this.stopped) return;
+  _handleDownlinkAudio(data) {
+    if (this.stopped) return;
+    let pcm;
     try {
-      const chunk = new EncodedAudioChunk({
-        type: "key",
-        timestamp: Math.round(performance.now() * 1000),
-        data: new Uint8Array(data),
-      });
-      this.decoder.decode(chunk);
-      chunk.close?.();
-    } catch { /* ignore malformed frames */ }
+      if (this.audioFormat === "opus" && this.decoder) {
+        pcm = this.decoder.decodeFloat(new Uint8Array(data), {
+          frameSize: Math.max(120, Math.round(this.downlinkRate * DOWNLINK_FRAME_MS / 1000)),
+        });
+      } else {
+        const int16 = new Int16Array(data);
+        pcm = new Float32Array(int16.length);
+        for (let i = 0; i < int16.length; i += 1) {
+          pcm[i] = int16[i] / (int16[i] < 0 ? 0x8000 : 0x7fff);
+        }
+      }
+    } catch (err) {
+      console.warn("Downlink audio decode failed", err);
+      return;
+    }
+    this._schedulePcm(pcm);
   }
 
-  _play(chunk) {
-    if (!this.playCtx || this.stopped) return;
+  _schedulePcm(samples) {
+    if (!this.playCtx || this.stopped || !samples?.length) return;
     try {
-      const frames = chunk.numberOfFrames;
-      const planar = new Float32Array(frames);
-      chunk.copyTo(planar, { format: "f32-planar", planeIndex: 0 });
-      const buffer = this.playCtx.createBuffer(1, frames, 24000);
-      buffer.copyToChannel(planar, 0);
+      const buffer = this.playCtx.createBuffer(1, samples.length, this.downlinkRate);
+      buffer.copyToChannel(samples, 0);
       const source = this.playCtx.createBufferSource();
       source.buffer = buffer;
       const start = Math.max(this.playCtx.currentTime, this.nextPlayTime);
       source.start(start);
-      this.nextPlayTime = start + frames / 24000;
-      chunk.close?.();
-    } catch { /* ignore playback errors */ }
+      this.nextPlayTime = start + samples.length / this.downlinkRate;
+    } catch { /* ignore malformed frames */ }
   }
 
   setMuted(muted) {
     this.muted = muted;
+    if (muted) this.uplinkBuffer = new Float32Array(0);
   }
 
   stop() {
@@ -278,18 +312,19 @@ export class XiaoZhiVoiceAdapter {
       this._sendControl({ type: "abort", reason: "hangup" });
     }
     try { this.ws?.close(); } catch { /* ignore */ }
-    try { this.encoder?.close(); } catch { /* ignore */ }
-    try { this.decoder?.close(); } catch { /* ignore */ }
     try { this.processor?.disconnect(); } catch { /* ignore */ }
     try { this.silentGain?.disconnect(); } catch { /* ignore */ }
     this.micStream?.getTracks().forEach((t) => t.stop());
     try { this.micCtx?.close(); } catch { /* ignore */ }
     try { this.playCtx?.close(); } catch { /* ignore */ }
+    try { this.encoder?.free(); } catch { /* ignore */ }
+    try { this.decoder?.free(); } catch { /* ignore */ }
     this.ws = null;
-    this.encoder = null;
-    this.decoder = null;
     this.processor = null;
     this.micCtx = null;
     this.playCtx = null;
+    this.encoder = null;
+    this.decoder = null;
+    this.uplinkBuffer = new Float32Array(0);
   }
 }

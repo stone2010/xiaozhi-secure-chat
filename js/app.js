@@ -45,7 +45,7 @@ function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
   localStorage.setItem("xz_link_theme_v1", theme);
   $("themeLabel").textContent = theme === "dark" ? "深色模式" : "浅色模式";
-  $("theme-color-meta")?.setAttribute("content", theme === "dark" ? "#131314" : "#FFFFFF");
+  $("theme-color-meta")?.setAttribute("content", theme === "dark" ? "#0E1013" : "#EEF2F7");
 }
 
 function setSidebarOpen(open) {
@@ -518,36 +518,43 @@ function bindEvents() {
     const v = $("messageInput").value;
     $("messageInput").value = "";
     $("messageInput").style.height = "auto";
+    $("sendBtn").classList.add("is-empty");
     sendRoomMessage(v);
   });
   $("messageInput").addEventListener("input", () => {
     $("messageInput").style.height = "auto";
     $("messageInput").style.height = `${Math.min($("messageInput").scrollHeight, 132)}px`;
+    $("sendBtn").classList.toggle("is-empty", !$("messageInput").value.trim());
   });
   $("messageInput").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composerForm").requestSubmit(); }
   });
 
-  $("aiComposer").addEventListener("submit", (e) => { e.preventDefault(); sendAiMessage($("aiInput").value); });
+  $("aiComposer").addEventListener("submit", (e) => {
+    e.preventDefault();
+    sendAiMessage($("aiInput").value);
+    $("aiSendBtn").classList.add("is-empty");
+  });
   $("aiInput").addEventListener("input", () => {
     $("aiInput").style.height = "auto";
     $("aiInput").style.height = `${Math.min($("aiInput").scrollHeight, 120)}px`;
+    $("aiSendBtn").classList.toggle("is-empty", !$("aiInput").value.trim());
   });
   $("aiInput").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("aiComposer").requestSubmit(); }
   });
   $("aiCallBtn").addEventListener("click", openAiCall);
+  $("aiCallShortcutBtn").addEventListener("click", openAiCall);
+  $("headerCallBtn").addEventListener("click", openAiCall);
   $("aiHangupBtn").addEventListener("click", closeAiCall);
-  $("aiDoneBtn").addEventListener("click", () => {
-    aiVoice?.finishSpeaking();
-    $("aiCallStatus").textContent = "小智思考中…";
-  });
   $("aiMuteBtn").addEventListener("click", () => {
     aiMuted = !aiMuted;
     aiVoice?.setMuted(aiMuted);
     $("aiMuteBtn").classList.toggle("muted", aiMuted);
   });
-  $("headerCallBtn").addEventListener("click", () => switchView("ai"));
+  $("callSpeakerBtn").addEventListener("click", () => {
+    showToast("声音将从设备扬声器播放");
+  });
 
   document.addEventListener("click", (e) => {
     const goto = e.target.closest("[data-goto]");

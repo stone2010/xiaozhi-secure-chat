@@ -3,19 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#FFFFFF" id="theme-color-meta" />
-  <meta name="description" content="小智密聊 — 和好友聊天，也和小智 AI 助手聊天。" />
-  <title>小智密聊 · XiaoZhi Link</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%231A73E8'/%3E%3Cpath d='M20 26c0-5.5 4.5-10 10-10h4c5.5 0 10 4.5 10 10v4c0 5.5-4.5 10-10 10h-2l-7 6v-6.2C22 38.4 20 34.5 20 30v-4Z' fill='%23FFFFFF'/%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#EEF2F7" id="theme-color-meta" />
+  <meta name="description" content="小智密聊 — 和好友聊天，也和小智 AI 助手语音通话。" />
+  <title>小智密聊</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%230B57D0'/%3E%3Cpath d='M18 24c0-5 4-9 9-9h10c5 0 9 4 9 9v8c0 5-4 9-9 9h-8l-8 7v-7.5C19.2 39.2 18 35.8 18 32v-8Z' fill='%23FFFFFF'/%3E%3Crect x='25' y='25' width='14' height='3' rx='1.5' fill='%230B57D0'/%3E%3Crect x='25' y='31' width='9' height='3' rx='1.5' fill='%230B57D0' opacity='0.65'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
+  <!-- Auth gate -->
   <div class="auth-gate" id="authGate">
     <div class="auth-card">
       <div class="auth-brand">
-        <div class="brand-mark"><span class="dot dot-blue"></span><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+        <svg viewBox="0 0 28 28" width="30" height="30" fill="none" aria-hidden="true">
+          <path d="M5 7.5A3.5 3.5 0 0 1 8.5 4h11A3.5 3.5 0 0 1 23 7.5v8.2a3.5 3.5 0 0 1-3.5 3.5H12l-5.3 4.5A1 1 0 0 1 5 22.9V7.5Z" fill="#0B57D0"/>
+          <path d="M10.5 10.5h7M10.5 14h4.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+        </svg>
         <h1>小智密聊</h1>
-        <p>登录后和好友聊天，也能随时找小智 AI 助手。</p>
+        <p>登录后和好友聊天，也能随时找小智语音通话。</p>
       </div>
       <div class="auth-tabs" role="tablist">
         <button class="auth-tab active" id="authTabLogin" type="button">登录</button>
@@ -47,141 +51,180 @@
   <div class="app-shell" id="appShell" hidden>
     <div class="drawer-backdrop" id="drawerBackdrop" aria-hidden="true"></div>
 
-    <aside class="sidebar" id="sidebar" aria-label="主导航">
-      <div class="sidebar-header">
+    <aside class="sidebar" id="sidebar" aria-label="会话与设置">
+      <div class="sidebar-top">
         <div class="brand">
-          <div class="brand-mark" aria-hidden="true">
-            <span class="dot dot-blue"></span><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
-          </div>
-          <div class="brand-text">
-            <span class="brand-name">小智密聊</span>
-            <span class="brand-sub" id="sidebarUser">未登录</span>
-          </div>
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none" aria-hidden="true">
+            <path d="M5 7.5A3.5 3.5 0 0 1 8.5 4h11A3.5 3.5 0 0 1 23 7.5v8.2a3.5 3.5 0 0 1-3.5 3.5H12l-5.3 4.5A1 1 0 0 1 5 22.9V7.5Z" fill="#0B57D0"/>
+            <path d="M10.5 10.5h7M10.5 14h4.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span class="brand-name">小智密聊</span>
         </div>
-        <button class="icon-btn mobile-only" id="closeSidebarBtn" aria-label="关闭侧边栏">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        <div class="sidebar-top-actions">
+          <button class="icon-btn sm" id="themeToggleBtn" type="button" title="切换深浅色" aria-label="切换深色模式">
+            <svg class="icon-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <span class="sr-only" id="themeLabel">浅色模式</span>
+          </button>
+          <button class="icon-btn sm mobile-only" id="closeSidebarBtn" type="button" aria-label="关闭侧边栏">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <button class="compose-call-btn" id="aiCallBtn" type="button">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        <span>和小智语音通话</span>
+      </button>
+
+      <div class="sidebar-group">
+        <div class="section-label">会话</div>
+        <button class="channel-row active" id="navChatBtn" type="button">
+          <div class="robot-avatar"><span>聊</span></div>
+          <div class="channel-meta">
+            <div class="channel-row-line"><span class="channel-name">全部消息</span></div>
+            <div class="channel-sub">和好友聊天</div>
+          </div>
+        </button>
+        <button class="channel-row" id="navAiBtn" type="button">
+          <div class="robot-avatar">
+            <span>智</span>
+            <span class="status-ring online"></span>
+          </div>
+          <div class="channel-meta">
+            <div class="channel-row-line"><span class="channel-name">小智 · AI 助手</span><span class="mode-dot-label">免费</span></div>
+            <div class="channel-sub">打字或语音都可以</div>
+          </div>
+        </button>
+        <button class="channel-row" id="navFriendsBtn" type="button">
+          <div class="robot-avatar"><span>友</span></div>
+          <div class="channel-meta">
+            <div class="channel-row-line"><span class="channel-name">好友与设备</span><span class="nav-badge" id="friendBadge" hidden>0</span></div>
+            <div class="channel-sub">加好友、配对设备</div>
+          </div>
         </button>
       </div>
 
-      <nav class="sidebar-nav" aria-label="主菜单">
-        <button class="nav-item active" id="navChatBtn" type="button">
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/></svg>
-          <span>聊天</span>
-        </button>
-        <button class="nav-item" id="navAiBtn" type="button">
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7L19 16z"/></svg>
-          <span>小智 AI 助手</span>
-          <span class="nav-badge ai">免费</span>
-        </button>
-        <button class="nav-item" id="navFriendsBtn" type="button">
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          <span>好友</span>
-          <span class="nav-badge" id="friendBadge" hidden>0</span>
+      <div class="sidebar-group" id="recentChatsSection" hidden>
+        <div class="section-label">最近聊天</div>
+        <div id="recentChats" class="sidebar-nav"></div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="账户">
+        <div class="section-label">账户</div>
+        <button class="nav-item subtle danger-hover" id="logoutBtn" type="button">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
+          <span>退出登录</span>
         </button>
       </nav>
 
-      <div class="sidebar-section" id="recentChatsSection" hidden>
-        <div class="section-label">最近聊天</div>
-        <div id="recentChats" class="recent-chats"></div>
-      </div>
-
       <div class="sidebar-footer">
-        <button class="footer-btn" id="themeToggleBtn" type="button">
-          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-          <span id="themeLabel">浅色模式</span>
-        </button>
-        <button class="footer-btn" id="logoutBtn" type="button">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
-          <span>退出登录</span>
-        </button>
+        <div class="account-row">
+          <div class="chat-avatar-sm" id="sidebarUser">我</div>
+          <span class="account-label">当前账号</span>
+        </div>
       </div>
     </aside>
 
     <!-- Room Chat -->
     <main class="chat-main" id="roomMain">
-      <header class="topbar">
-        <div class="topbar-left">
-          <button class="icon-btn mobile-only" id="openSidebarBtn" aria-label="打开菜单">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+      <header class="chat-header" id="chatHeader">
+        <div class="chat-header-left">
+          <button class="icon-btn mobile-only" id="openSidebarBtn" type="button" aria-label="打开菜单">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
           </button>
-          <div class="topbar-title-group">
-            <div class="topbar-title"><span id="headerRoomName">全部消息</span><span class="e2ee-pill"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>已加密</span></span></div>
-            <div class="topbar-subtitle"><span class="live-dot"></span><span id="headerStatusText">消息实时同步</span></div>
+          <div class="chat-avatar-sm" aria-hidden="true">聊</div>
+          <div class="chat-title-group">
+            <div class="chat-title">
+              <span id="headerRoomName">全部消息</span>
+              <span class="lock-icon" title="端到端加密" aria-label="端到端加密">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+              </span>
+            </div>
+            <div class="chat-subtitle"><span class="live-dot" id="headerLiveDot"></span><span id="headerStatusText">消息实时同步</span></div>
           </div>
         </div>
-        <div class="topbar-actions">
-          <button class="icon-btn accent" id="headerCallBtn" type="button" title="语音通话" aria-label="语音通话">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        <div class="chat-header-actions">
+          <button class="icon-btn" id="headerCallBtn" type="button" title="和小智语音通话" aria-label="和小智语音通话">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
           </button>
         </div>
       </header>
       <section class="messages-viewport" id="messagesViewport" aria-label="聊天记录">
         <div class="messages-inner" id="messagesList"></div>
         <div class="empty-state" id="roomEmpty">
-          <div class="empty-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/></svg>
-          </div>
+          <div class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/></svg></div>
           <h2>还没有消息</h2>
-          <p>去「好友」添加一位朋友，就能开始聊天了。</p>
+          <p>去「好友与设备」添加一位朋友，就能开始聊天了。</p>
           <button class="pill-btn primary" type="button" data-goto="friends">去找好友</button>
         </div>
       </section>
       <footer class="composer-wrap">
         <form class="composer" id="composerForm">
-          <textarea id="messageInput" rows="1" placeholder="输入消息…" aria-label="消息输入框"></textarea>
-          <button class="send-btn" id="sendBtn" type="submit" aria-label="发送">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-          </button>
+          <textarea id="messageInput" rows="1" placeholder="发消息…" aria-label="消息输入框" autocomplete="off"></textarea>
+          <div class="composer-tools">
+            <button class="send-btn is-empty" id="sendBtn" type="submit" aria-label="发送">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </button>
+          </div>
         </form>
       </footer>
     </main>
 
-    <!-- AI Assistant Full View -->
+    <!-- AI Assistant -->
     <main class="chat-main" id="aiMain" hidden>
-      <header class="topbar">
-        <div class="topbar-left">
-          <button class="icon-btn mobile-only" id="openSidebarBtnAi" aria-label="打开菜单">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+      <header class="chat-header">
+        <div class="chat-header-left">
+          <button class="icon-btn mobile-only" id="openSidebarBtnAi" type="button" aria-label="打开菜单">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
           </button>
-          <div class="topbar-title-group">
-            <div class="topbar-title"><span>小智 · AI 助手</span><span class="ai-status" id="aiStatus">免费模型</span></div>
-            <div class="topbar-subtitle"><span class="live-dot"></span><span>由 xiaozhi.me 提供 · 直接说话或打字都可以</span></div>
+          <div class="chat-avatar-sm" aria-hidden="true">智</div>
+          <div class="chat-title-group">
+            <div class="chat-title"><span>小智 · AI 助手</span><span class="ai-status" id="aiStatus">免费模型</span></div>
+            <div class="chat-subtitle"><span class="live-dot"></span><span>打字或语音通话都可以</span></div>
           </div>
         </div>
-        <div class="topbar-actions">
-          <button class="icon-btn accent" id="aiCallBtn" type="button" title="语音通话" aria-label="开始 AI 语音通话">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        <div class="chat-header-actions">
+          <button class="icon-btn active-state" id="aiCallShortcutBtn" type="button" title="语音通话" aria-label="语音通话">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
           </button>
         </div>
       </header>
-      <section class="messages-viewport" id="aiChatLog" aria-live="polite"></section>
+      <section class="messages-viewport ai-viewport" id="aiChatLog" aria-live="polite"></section>
       <footer class="composer-wrap">
         <form class="composer" id="aiComposer">
-          <textarea id="aiInput" rows="1" placeholder="和小智聊聊…" aria-label="给小智 AI 助手的消息"></textarea>
-          <button class="send-btn" id="aiSendBtn" type="submit" aria-label="发送给小智">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-          </button>
+          <textarea id="aiInput" rows="1" placeholder="和小智聊聊…" aria-label="给小智 AI 助手的消息" autocomplete="off"></textarea>
+          <div class="composer-tools">
+            <button class="send-btn is-empty" id="aiSendBtn" type="submit" aria-label="发送给小智">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </button>
+          </div>
         </form>
-        <div class="composer-hint"><span>免费模型，回复较短；语音通话点右上角电话</span></div>
       </footer>
     </main>
 
-    <!-- Friends View -->
-    <main class="chat-main friends-main" id="friendsMain" hidden>
-      <header class="topbar">
-        <div class="topbar-left">
-          <button class="icon-btn mobile-only" id="openSidebarBtnFriends" aria-label="打开菜单">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+    <!-- Friends -->
+    <main class="chat-main" id="friendsMain" hidden>
+      <header class="chat-header">
+        <div class="chat-header-left">
+          <button class="icon-btn mobile-only" id="openSidebarBtnFriends" type="button" aria-label="打开菜单">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
           </button>
-          <div class="topbar-title-group"><div class="topbar-title"><span>好友与设备</span></div><div class="topbar-subtitle"><span>添加好友、处理申请、配对小智设备</span></div></div>
+          <div class="chat-avatar-sm" aria-hidden="true">友</div>
+          <div class="chat-title-group">
+            <div class="chat-title"><span>好友与设备</span></div>
+            <div class="chat-subtitle">添加好友、处理申请、配对小智设备</div>
+          </div>
         </div>
       </header>
       <div class="friends-body">
         <section class="friends-card">
           <h3>添加好友</h3>
-          <div class="friend-add-row"><input id="friendSearchInput" type="text" placeholder="输入对方用户名" /><button class="pill-btn primary" id="sendFriendRequestBtn" type="button">发送申请</button></div>
-          <p class="friend-hint" id="friendHint">对方用户名可在侧边栏看到。</p>
+          <div class="friend-add-row">
+            <input id="friendSearchInput" type="text" placeholder="输入对方用户名" />
+            <button class="pill-btn primary" id="sendFriendRequestBtn" type="button">发送申请</button>
+          </div>
+          <p class="friend-hint" id="friendHint">对方用户名可在自己的账号信息里看到。</p>
         </section>
         <section class="friends-card">
           <h3>好友申请 <span class="nav-badge" id="friendBadgeInline" hidden>0</span></h3>
@@ -201,26 +244,49 @@
     </main>
   </div>
 
-  <!-- AI Voice Call Overlay -->
-  <div class="call-overlay" id="aiCallOverlay" hidden role="dialog" aria-modal="true" aria-label="小智 AI 语音通话">
-    <div class="call-card ai-call-card">
-      <div class="call-top-badge"><span>免费模型 · 实时语音</span></div>
-      <div class="call-avatar-wrap"><div class="call-ripple"></div><div class="call-ripple delay"></div><div class="call-avatar"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="7" width="16" height="12" rx="4"/><path d="M12 3v4"/><circle cx="9.5" cy="13" r="1.4" fill="currentColor"/><circle cx="14.5" cy="13" r="1.4" fill="currentColor"/></svg></div></div>
+  <!-- Voice Call Overlay -->
+  <div class="call-overlay" id="aiCallOverlay" hidden role="dialog" aria-modal="true" aria-label="和小智语音通话">
+    <div class="call-card">
+      <div class="call-top-badge">免费模型 · 实时语音</div>
+      <div class="call-avatar-wrap">
+        <div class="call-ripple"></div><div class="call-ripple delay"></div>
+        <div class="call-avatar">智</div>
+      </div>
       <h2 class="call-name">小智 · AI 助手</h2>
       <p class="call-status" id="aiCallStatus">正在连接…</p>
       <div class="call-timer" id="aiCallTimer">00:00</div>
-      <div class="call-waveform" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
-      <div class="ai-subtitle" id="aiSubtitle">接通后直接说话即可</div>
-      <div class="call-controls">
-        <button class="call-ctrl-btn" id="aiMuteBtn" type="button" title="静音" aria-label="静音"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg></button>
-        <button class="call-done-btn" id="aiDoneBtn" type="button">我说完了</button>
-        <button class="call-ctrl-btn hangup" id="aiHangupBtn" type="button" title="挂断" aria-label="挂断通话"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="23" y1="1" x2="1" y2="23"/></svg></button>
+      <div class="call-waveform" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
       </div>
-      <div class="call-note">直接说话即可；如果小智没有回应，点「我说完了」再试一次</div>
+      <div class="ai-subtitle" id="aiSubtitle">接通后直接说话，停顿一下小智就会回应</div>
+      <div class="call-controls">
+        <button class="call-ctrl-btn" id="aiMuteBtn" type="button" title="静音" aria-label="静音">
+          <svg class="mic-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+          <svg class="mic-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/></svg>
+        </button>
+        <button class="call-ctrl-btn hangup" id="aiHangupBtn" type="button" title="挂断" aria-label="挂断通话">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="23" y1="1" x2="1" y2="23"/></svg>
+        </button>
+        <button class="call-ctrl-btn" id="callSpeakerBtn" type="button" title="免提" aria-label="免提">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        </button>
+      </div>
+      <div class="call-note">接通后直接说话，像平时打电话一样</div>
     </div>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script type="module" src="./js/app.js"></script>
+  <script>
+    (() => {
+      const vp = document.getElementById("messagesViewport");
+      const header = document.getElementById("chatHeader");
+      if (vp && header) {
+        const onScroll = () => header.classList.toggle("is-scrolled", vp.scrollTop > 8);
+        vp.addEventListener("scroll", onScroll, { passive: true });
+        onScroll();
+      }
+    })();
+  </script>
 </body>
 </html>
