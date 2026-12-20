@@ -120,10 +120,14 @@ export class XiaoZhiVoiceAdapter {
           this._handleMessage(msg);
           if (msg.type === "hello") {
             this.sessionId = msg.session_id || null;
-            this._configureDownlink(msg.audio_params);
-            this.onStatus("已接通，直接说话就行");
-            this._startAudio().then(
-              () => finish(resolve),
+            this._configureDownlink(msg.audio_params).then(
+              () => {
+                this.onStatus("已接通，直接说话就行");
+                this._startAudio().then(
+                  () => finish(resolve),
+                  (err) => finish(reject, err),
+                );
+              },
               (err) => finish(reject, err),
             );
           }
@@ -142,14 +146,14 @@ export class XiaoZhiVoiceAdapter {
     });
   }
 
-  _configureDownlink(params) {
+  async _configureDownlink(params) {
     const rate = Number(params?.sample_rate);
     if (rate >= 8000 && rate <= 48000) this.downlinkRate = rate;
     this.audioFormat = String(params?.format || "opus").toLowerCase();
 
     if (this.audioFormat === "opus" && this.codec) {
       try {
-        this.decoder = this.codec.createDecoder({
+        this.decoder = await this.codec.createDecoder({
           sampleRate: this.downlinkRate,
           channels: 1,
         });
@@ -291,10 +295,15 @@ export class XiaoZhiVoiceAdapter {
   _schedulePcm(samples) {
     if (!this.playCtx || this.stopped || !samples?.length) return;
     try {
+      if (this.playCtx.state === "suspended") {
+        this.playCtx.resume().catch(() => {});
+      }
       const buffer = this.playCtx.createBuffer(1, samples.length, this.downlinkRate);
       buffer.copyToChannel(samples, 0);
       const source = this.playCtx.createBufferSource();
       source.buffer = buffer;
+      // This connection is what actually routes XiaoZhi's voice to speakers.
+      source.connect(this.playCtx.destination);
       const start = Math.max(this.playCtx.currentTime, this.nextPlayTime);
       source.start(start);
       this.nextPlayTime = start + samples.length / this.downlinkRate;
