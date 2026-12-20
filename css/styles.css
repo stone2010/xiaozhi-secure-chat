@@ -1499,6 +1499,25 @@ code {
   background: var(--bg-surface);
 }
 
+.ai-call-card {
+  max-width: 400px;
+}
+
+.ai-subtitle {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e8eaed;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  overflow-y: auto;
+  max-height: 96px;
+}
+
 @media (max-width: 860px) {
   .ai-modal-card {
     height: 88dvh;

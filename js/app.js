@@ -8,6 +8,7 @@ import {
 import { XiaoZhiAdapter, BRIDGE_PROTOCOL_SPEC } from "./adapters/xiaozhi-adapter.js";
 import { SupabaseAdapter } from "./adapters/supabase-adapter.js";
 import { XiaoZhiAIAdapter } from "./adapters/xiaozhi-ai-adapter.js";
+import { XiaoZhiVoiceAdapter } from "./adapters/xiaozhi-voice-adapter.js";
 
 const STORAGE_CONFIG = "xz_link_config_v1";
 const STORAGE_MESSAGES = "xz_link_messages_v1";
@@ -58,10 +59,15 @@ const xiaozhiAI = new XiaoZhiAIAdapter(
   "https://bbfxexlojtsnbzlidnvg.supabase.co/functions/v1/xiaozhi-ai",
   "sb_publishable_QeK3aWjo-8xWJkb52_Izqw_GnZABhLp",
 );
+const aiVoiceEndpoint = "wss://bbfxexlojtsnbzlidnvg.supabase.co/functions/v1/xiaozhi-voice";
 
 // AI assistant state (kept in memory; this chat is not encrypted or persisted).
 let aiMessages = [];
 let aiBusy = false;
+let aiVoice = null;
+let aiCallTimerId = null;
+let aiCallSeconds = 0;
+let aiMuted = false;
 
 // DOM shortcuts
 const $ = (id) => document.getElementById(id);
@@ -142,6 +148,13 @@ const els = {
   aiInput: $("aiInput"),
   aiSendBtn: $("aiSendBtn"),
   aiStatus: $("aiStatus"),
+  aiCallBtn: $("aiCallBtn"),
+  aiCallOverlay: $("aiCallOverlay"),
+  aiCallStatus: $("aiCallStatus"),
+  aiCallTimer: $("aiCallTimer"),
+  aiSubtitle: $("aiSubtitle"),
+  aiMuteBtn: $("aiMuteBtn"),
+  aiHangupBtn: $("aiHangupBtn"),
   toast: $("toast"),
 };
 
@@ -778,6 +791,46 @@ async function sendAiMessage(text) {
   }
 }
 
+async function openAiCall() {
+  if (aiVoice) return;
+  els.aiCallOverlay.hidden = false;
+  els.aiCallStatus.textContent = "正在连接…";
+  els.aiSubtitle.textContent = "接通后直接说话即可";
+  els.aiCallTimer.textContent = "00:00";
+  els.aiMuteBtn.classList.remove("muted");
+  aiMuted = false;
+  aiCallSeconds = 0;
+
+  aiVoice = new XiaoZhiVoiceAdapter(aiVoiceEndpoint);
+  try {
+    await aiVoice.start({
+      onStatus: (text) => { els.aiCallStatus.textContent = text; },
+      onSubtitle: (text) => { els.aiSubtitle.textContent = text; },
+    });
+    clearInterval(aiCallTimerId);
+    aiCallTimerId = setInterval(() => {
+      aiCallSeconds += 1;
+      els.aiCallTimer.textContent = formatDuration(aiCallSeconds);
+    }, 1000);
+  } catch (err) {
+    els.aiCallStatus.textContent = `连接失败：${err.message}`;
+    showToast(`语音通话失败：${err.message}`);
+    aiVoice?.stop();
+    aiVoice = null;
+    els.aiCallOverlay.hidden = true;
+  }
+}
+
+function closeAiCall() {
+  clearInterval(aiCallTimerId);
+  aiCallTimerId = null;
+  aiVoice?.stop();
+  aiVoice = null;
+  els.aiCallOverlay.hidden = true;
+  els.aiMuteBtn.classList.remove("muted");
+  aiMuted = false;
+}
+
 function bindEvents() {
   // Theme
   els.themeToggleBtn.addEventListener("click", toggleTheme);
@@ -939,10 +992,21 @@ function bindEvents() {
     }
   });
 
+  // AI voice call
+  els.aiCallBtn.addEventListener("click", openAiCall);
+  els.aiHangupBtn.addEventListener("click", closeAiCall);
+  els.aiMuteBtn.addEventListener("click", () => {
+    aiMuted = !aiMuted;
+    aiVoice?.setMuted(aiMuted);
+    els.aiMuteBtn.classList.toggle("muted", aiMuted);
+    showToast(aiMuted ? "麦克风已静音" : "麦克风已开启");
+  });
+
   // Escape closes any overlay
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
-    if (!els.aiModal.hidden) closeAiAssistant();
+    if (!els.aiCallOverlay.hidden) closeAiCall();
+    else if (!els.aiModal.hidden) closeAiAssistant();
     else if (!els.settingsModal.hidden) closeSettings();
     else if (!els.callOverlay.hidden) closeCallOverlay();
   });

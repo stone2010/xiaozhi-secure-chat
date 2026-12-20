@@ -8,6 +8,7 @@
 - 🤖 **小智机器人桥接层**：内置 `js/adapters/xiaozhi-adapter.js` 与 JSON 协议规范，方便协作者对接。
 - ⚡ **Supabase 即插即用**：内置 `js/adapters/supabase-adapter.js` 与建表脚本 `supabase/schema.sql`，填入 URL 和 Anon Key 即可切换为 Realtime 实时互通。
 - ✨ **小智 AI 助手（免费）**：侧边栏「小智 AI 助手」可直接使用 xiaozhi.me 官方免费模型聊天。浏览器无法自定义 WebSocket 请求头，因此通过 `supabase/functions/xiaozhi-ai` 这个 Edge Function 在服务端完成设备协议握手；此对话不加密、不写入 Supabase 消息表。
+- 📞 **AI 实时语音通话**：助手弹窗右上角的电话按钮可通过 `supabase/functions/xiaozhi-voice` 双向代理原始 Opus 音频帧，浏览器用 WebCodecs 编码 16 kHz 麦克风、解码 24 kHz TTS 音频，接通后直接说话即可。语音同样不加密、不留存。
 
 ## 目录结构
 
@@ -21,10 +22,13 @@
 │   └── adapters/
 │       ├── xiaozhi-adapter.js        # 小智机器人桥接适配层 & 协议定义
 │       ├── xiaozhi-ai-adapter.js     # 小智免费模型 Edge Function 客户端
+│       ├── xiaozhi-voice-adapter.js  # 小智原生语音通话客户端
 │       └── supabase-adapter.js       # Supabase Realtime 后端适配层
 └── supabase/
     ├── schema.sql                    # Supabase 建表 + RLS + Realtime 初始化 SQL
-    └── functions/xiaozhi-ai/         # 小智设备协议 → 文本回复的中转 Edge Function
+    └── functions/
+        ├── xiaozhi-ai/               # 小智设备协议 → 文本回复的中转 Edge Function
+        └── xiaozhi-voice/            # 小智原生语音 Opus 帧双向代理 Edge Function
 ```
 
 ## 接下来接入 Supabase 的步骤

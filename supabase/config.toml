@@ -2,3 +2,6 @@ project_id = "bbfxexlojtsnbzlidnvg"
 
 [functions.xiaozhi-ai]
 verify_jwt = false
+
+[functions.xiaozhi-voice]
+verify_jwt = false

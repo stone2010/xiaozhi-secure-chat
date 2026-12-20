@@ -366,6 +366,9 @@
       <div class="modal-header">
         <h3>小智 · AI 助手</h3>
         <span class="ai-status" id="aiStatus">免费模型</span>
+        <button class="icon-btn accent" id="aiCallBtn" type="button" title="开始语音通话" aria-label="开始 AI 语音通话">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        </button>
         <button class="icon-btn" id="closeAiModalBtn" type="button" aria-label="关闭 AI 助手">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
@@ -380,6 +383,45 @@
         </button>
       </form>
       <div class="ai-note">由 xiaozhi.me 免费模型提供 · 此对话不经过加密房间，也不会写入 Supabase</div>
+    </div>
+  </div>
+
+  <!-- XiaoZhi AI Voice Call Overlay -->
+  <div class="call-overlay" id="aiCallOverlay" hidden role="dialog" aria-modal="true" aria-label="小智 AI 语音通话">
+    <div class="call-card ai-call-card">
+      <div class="call-top-badge">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+        <span>免费模型 · 实时语音</span>
+      </div>
+      <div class="call-avatar-wrap">
+        <div class="call-ripple"></div>
+        <div class="call-ripple delay"></div>
+        <div class="call-avatar">
+          <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="7" width="16" height="12" rx="4"/><path d="M12 3v4"/>
+            <circle cx="9.5" cy="13" r="1.4" fill="currentColor" stroke="none"/>
+            <circle cx="14.5" cy="13" r="1.4" fill="currentColor" stroke="none"/>
+            <path d="M9.5 16h5"/>
+          </svg>
+        </div>
+      </div>
+      <h2 class="call-name">小智 · AI 助手</h2>
+      <p class="call-status" id="aiCallStatus">正在连接…</p>
+      <div class="call-timer" id="aiCallTimer">00:00</div>
+      <div class="call-waveform" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <div class="ai-subtitle" id="aiSubtitle">接通后直接说话即可</div>
+      <div class="call-controls">
+        <button class="call-ctrl-btn" id="aiMuteBtn" type="button" title="静音" aria-label="静音">
+          <svg class="mic-on" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+          <svg class="mic-off" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/></svg>
+        </button>
+        <button class="call-ctrl-btn hangup" id="aiHangupBtn" type="button" title="挂断" aria-label="挂断通话">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="23" y1="1" x2="1" y2="23"/></svg>
+        </button>
+      </div>
+      <div class="call-note">语音由 xiaozhi.me 免费模型处理 · 不加密、不留存</div>
     </div>
   </div>
 
