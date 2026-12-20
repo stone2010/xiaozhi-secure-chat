@@ -1,0 +1,38 @@
+name: Supabase Keepalive
+
+# Supabase free projects are paused after 7 days of inactivity.
+# Ping every 3 days to keep the project awake.
+
+on:
+  schedule:
+    - cron: "17 3 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping Data API (service key, server-side only)
+        env:
+          SUPABASE_URL: https://bbfxexlojtsnbzlidnvg.supabase.co
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /dev/null -w "%{http_code}" \
+            -H "apikey: ${SUPABASE_SECRET_KEY}" \
+            "${SUPABASE_URL}/rest/v1/")
+          echo "Data API response: ${code}"
+          test "${code}" = "200"
+
+      - name: Ping Auth health (publishable key)
+        env:
+          SUPABASE_URL: https://bbfxexlojtsnbzlidnvg.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_QeK3aWjo-8xWJkb52_Izqw_GnZABhLp
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /dev/null -w "%{http_code}" \
+            -H "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
+            "${SUPABASE_URL}/auth/v1/health")
+          echo "Auth health response: ${code}"
+          test "${code}" = "200"
