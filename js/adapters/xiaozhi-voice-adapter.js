@@ -16,6 +16,11 @@ const UPLINK_RATE = 16000;
 const UPLINK_CHANNELS = 1;
 const UPLINK_FRAME_SAMPLES = 960; // 60 ms at 16 kHz
 const DOWNLINK_FRAME_MS = 60;
+// The free XiaoZhi server does not finalize ASR in auto mode by itself: it
+// needs an explicit listen:stop. We detect the end of speech locally.
+const VAD_RMS_THRESHOLD = 0.012;
+const VAD_MIN_SPEECH_MS = 250;
+const VAD_SILENCE_MS = 700;
 
 function resampleTo16k(input, inputRate) {
   if (!input.length) return input;
@@ -59,6 +64,10 @@ export class XiaoZhiVoiceAdapter {
     this.muted = false;
     this.speaking = false;
     this.stopped = false;
+    this.waitingReply = false;
+    this.voiceActive = false;
+    this.voiceStartedAt = 0;
+    this.silenceMs = 0;
     this.nextPlayTime = 0;
     this.onStatus = () => {};
     this.onSubtitle = () => {};
@@ -91,7 +100,7 @@ export class XiaoZhiVoiceAdapter {
 
     this.onStatus("正在准备语音编码…");
     try {
-      this.codec = await import("../vendor/libopus-wasm.js?v=20261220d");
+      this.codec = await import("../vendor/libopus-wasm.js?v=20261220e");
       this.encoder = await this.codec.createEncoder({
         sampleRate: UPLINK_RATE,
         channels: UPLINK_CHANNELS,
@@ -189,11 +198,18 @@ export class XiaoZhiVoiceAdapter {
         if (msg.state === "start") {
           this.speaking = true;
           this.uplinkBuffer = new Float32Array(0);
+          this.voiceActive = false;
+          this.silenceMs = 0;
           this.onState("speaking");
         } else if ((msg.state === "sentence_start" || msg.state === "sentence_end") && msg.text) {
           this.onSubtitle(`小智：${msg.text}`, "bot");
         } else if (msg.state === "stop") {
           this.speaking = false;
+          this.waitingReply = false;
+          this.voiceActive = false;
+          this.silenceMs = 0;
+          // Reopen the microphone automatically after every reply.
+          this._sendControl({ type: "listen", state: "start", mode: "auto" });
           this.onState("listening");
         }
         break;
@@ -240,10 +256,42 @@ export class XiaoZhiVoiceAdapter {
     this.silentGain.connect(this.micCtx.destination);
 
     this.processor.onaudioprocess = (event) => {
-      if (this.stopped || this.muted || this.speaking) return;
+      if (this.stopped || this.muted || this.speaking || this.waitingReply) return;
       if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
       const channel = event.inputBuffer.getChannelData(0);
       const pcm16k = resampleTo16k(channel, this.micCtx.sampleRate);
+      const frameMs = (channel.length / this.micCtx.sampleRate) * 1000;
+
+      let sum = 0;
+      let count = 0;
+      for (let i = 0; i < pcm16k.length; i += 4) {
+        sum += pcm16k[i] * pcm16k[i];
+        count += 1;
+      }
+      const rms = count ? Math.sqrt(sum / count) : 0;
+
+      if (rms >= VAD_RMS_THRESHOLD) {
+        if (!this.voiceActive) {
+          this.voiceActive = true;
+          this.voiceStartedAt = Date.now();
+        }
+        this.silenceMs = 0;
+      } else if (this.voiceActive) {
+        this.silenceMs += frameMs;
+        if (
+          this.silenceMs >= VAD_SILENCE_MS &&
+          Date.now() - this.voiceStartedAt >= VAD_MIN_SPEECH_MS
+        ) {
+          this.voiceActive = false;
+          this.silenceMs = 0;
+          this.waitingReply = true;
+          this.uplinkBuffer = new Float32Array(0);
+          this._sendControl({ type: "listen", state: "stop" });
+          this.onState("thinking");
+          return;
+        }
+      }
+
       this._enqueueUplink(pcm16k);
     };
 
@@ -257,7 +305,7 @@ export class XiaoZhiVoiceAdapter {
   }
 
   _enqueueUplink(samples) {
-    if (!samples.length || !this.encoder) return;
+    if (!samples.length || !this.encoder || this.waitingReply) return;
     const merged = new Float32Array(this.uplinkBuffer.length + samples.length);
     merged.set(this.uplinkBuffer, 0);
     merged.set(samples, this.uplinkBuffer.length);
@@ -320,7 +368,11 @@ export class XiaoZhiVoiceAdapter {
 
   setMuted(muted) {
     this.muted = muted;
-    if (muted) this.uplinkBuffer = new Float32Array(0);
+    if (muted) {
+      this.uplinkBuffer = new Float32Array(0);
+      this.voiceActive = false;
+      this.silenceMs = 0;
+    }
   }
 
   stop() {
@@ -343,5 +395,8 @@ export class XiaoZhiVoiceAdapter {
     this.encoder = null;
     this.decoder = null;
     this.uplinkBuffer = new Float32Array(0);
+    this.waitingReply = false;
+    this.voiceActive = false;
+    this.silenceMs = 0;
   }
 }
