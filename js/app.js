@@ -1,10 +1,11 @@
-import { deriveRoomKey, encryptPayload, decryptPayload } from "./crypto.js?v=20261220h";
-import { XiaoZhiAIAdapter } from "./adapters/xiaozhi-ai-adapter.js?v=20261220h";
-import { XiaoZhiVoiceAdapter } from "./adapters/xiaozhi-voice-adapter.js?v=20261220h";
+import { deriveRoomKey, encryptPayload, decryptPayload } from "./crypto.js?v=20261220i";
+import { XiaoZhiAIAdapter } from "./adapters/xiaozhi-ai-adapter.js?v=20261220i";
+import { XiaoZhiVoiceAdapter } from "./adapters/xiaozhi-voice-adapter.js?v=20261220i";
 
 const SUPABASE_URL = "https://bbfxexlojtsnbzlidnvg.supabase.co";
 const SUPABASE_KEY = "sb_publishable_QeK3aWjo-8xWJkb52_Izqw_GnZABhLp";
 const AI_ENDPOINT = "https://bbfxexlojtsnbzlidnvg.supabase.co/functions/v1/xiaozhi-ai";
+const USERNAME_LOGIN_ENDPOINT = "https://bbfxexlojtsnbzlidnvg.supabase.co/functions/v1/username-login";
 const VOICE_ENDPOINT = "wss://bbfxexlojtsnbzlidnvg.supabase.co/functions/v1/xiaozhi-voice";
 const ROOM_PASSPHRASE = "xiaozhi-link-room-key";
 
@@ -84,6 +85,8 @@ function setAuthMode(mode) {
   $("usernameField").hidden = mode !== "register";
   $("displayNameField").hidden = mode !== "register";
   $("authSubmitBtn").textContent = mode === "login" ? "登录" : "注册并登录";
+  $("authEmailLabel").textContent = mode === "login" ? "邮箱或用户名" : "邮箱";
+  $("authEmail").placeholder = mode === "login" ? "邮箱或用户名" : "you@example.com";
   $("authError").textContent = "";
 }
 
@@ -148,9 +151,25 @@ async function handleAuthSubmit(e) {
       session = data.session;
       await onSignedIn();
     } else {
-      const { data, error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) throw error;
-      session = data.session;
+      if (email.includes("@")) {
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        session = data.session;
+      } else {
+        const res = await fetch(USERNAME_LOGIN_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: email, password }),
+        });
+        const result = await res.json();
+        if (!res.ok || result?.error) throw new Error(result?.error || "登录失败");
+        const { data, error } = await sb.auth.setSession({
+          access_token: result.access_token,
+          refresh_token: result.refresh_token,
+        });
+        if (error) throw error;
+        session = data.session;
+      }
       await onSignedIn();
     }
   } catch (err) {

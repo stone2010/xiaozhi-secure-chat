@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.device-pair]
 verify_jwt = false
+
+[functions.username-login]
+verify_jwt = false
