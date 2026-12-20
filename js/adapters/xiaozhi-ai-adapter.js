@@ -9,14 +9,14 @@ export class XiaoZhiAIAdapter {
     this.apiKey = apiKey;
   }
 
-  async ask(text) {
+  async ask(text, history = []) {
     const response = await fetch(this.endpoint, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         apikey: this.apiKey,
       },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, history }),
     });
 
     let data;

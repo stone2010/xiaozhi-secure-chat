@@ -55,7 +55,7 @@ async function getBridgeConfig(): Promise<BridgeConfig> {
   return data.websocket as BridgeConfig;
 }
 
-function askXiaoZhi(text: string, timeoutMs = 25000): Promise<string> {
+function askXiaoZhi(text: string, timeoutMs = 45000): Promise<string> {
   return new Promise(async (resolve, reject) => {
     let ws: InstanceType<typeof WebSocket> | null = null;
     let settled = false;
@@ -143,8 +143,10 @@ Deno.serve(async (req) => {
     if (!text) return json({ ok: false, error: "缺少消息内容" }, 400);
     if (text.length > 2000) return json({ ok: false, error: "消息过长" }, 400);
 
+    // The official protocol only accepts short wake-word-like text here.
+    // Longer prompts are rejected by the server, so pass the user text as-is.
     const reply = await askXiaoZhi(text);
-    return json({ ok: true, reply: reply || "（小智没有返回文字内容）" });
+    return json({ ok: true, reply: reply || "抱歉，我这次没说出话来，请再问一遍。" });
   } catch (err) {
     return json(
       { ok: false, error: err instanceof Error ? err.message : String(err) },

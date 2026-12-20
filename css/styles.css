@@ -1535,3 +1535,50 @@ code {
     padding: 0 14px 12px;
   }
 }
+
+/* Hidden must win over display:flex on main/views */
+[hidden] { display: none !important; }
+
+/* Auth gate */
+.auth-gate {
+  position: fixed; inset: 0; z-index: 200;
+  display: grid; place-items: center; padding: 20px;
+  background: radial-gradient(circle at 20% 20%, var(--g-blue-soft), transparent 45%), var(--bg-app);
+}
+.auth-card {
+  width: 100%; max-width: 420px; padding: 30px 28px;
+  background: var(--bg-surface); border-radius: 28px; box-shadow: var(--shadow-lg);
+}
+.auth-brand { text-align: center; margin-bottom: 22px; }
+.auth-brand .brand-mark { margin: 0 auto 12px; width: 44px; height: 44px; }
+.auth-brand h1 { margin: 0 0 6px; font-size: 24px; }
+.auth-brand p { margin: 0; font-size: 13px; color: var(--text-secondary); }
+.auth-tabs { display: flex; gap: 8px; margin-bottom: 18px; }
+.auth-tab {
+  flex: 1; padding: 9px; border-radius: var(--radius-pill); font-size: 14px; font-weight: 600;
+  color: var(--text-secondary); background: var(--bg-surface-2);
+}
+.auth-tab.active { background: var(--g-blue-soft); color: var(--g-blue-ink); }
+.auth-form { display: flex; flex-direction: column; gap: 12px; }
+.auth-submit { width: 100%; margin-top: 4px; }
+.auth-error { min-height: 18px; margin: 0; font-size: 12px; color: var(--g-red); }
+
+/* Friends & pairing */
+.friends-body { flex: 1; overflow-y: auto; padding: 22px; display: flex; flex-direction: column; gap: 16px; max-width: 760px; width: 100%; margin: 0 auto; }
+.friends-card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 20px; padding: 18px 20px; }
+.friends-card h3 { margin: 0 0 12px; font-size: 16px; }
+.friend-add-row { display: flex; gap: 8px; }
+.friend-add-row input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border-subtle); background: var(--bg-app); color: var(--text-primary); font: inherit; }
+.friend-hint { margin: 8px 0 0; font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+.friend-list { display: flex; flex-direction: column; gap: 8px; }
+.friend-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--bg-app); }
+.friend-row .friend-name { flex: 1; font-size: 14px; font-weight: 600; }
+.friend-row .friend-sub { font-size: 12px; color: var(--text-secondary); }
+.pairing-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.pairing-code { font-family: var(--font-mono); font-size: 28px; letter-spacing: 6px; font-weight: 700; color: var(--g-blue); }
+.recent-chats { display: flex; flex-direction: column; gap: 4px; }
+.recent-chat { text-align: left; padding: 8px 10px; border-radius: 12px; font-size: 13px; color: var(--text-secondary); }
+.recent-chat.active, .recent-chat:hover { background: var(--g-blue-soft); color: var(--g-blue-ink); }
+.ai-status { margin-left: 10px; }
+.ai-msg.bot { max-width: 78%; }
+.ai-msg.user { max-width: 78%; }
