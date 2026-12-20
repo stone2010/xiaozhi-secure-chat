@@ -1,6 +1,6 @@
-import { deriveRoomKey, encryptPayload, decryptPayload } from "./crypto.js?v=20261220e";
-import { XiaoZhiAIAdapter } from "./adapters/xiaozhi-ai-adapter.js?v=20261220e";
-import { XiaoZhiVoiceAdapter } from "./adapters/xiaozhi-voice-adapter.js?v=20261220e";
+import { deriveRoomKey, encryptPayload, decryptPayload } from "./crypto.js?v=20261220f";
+import { XiaoZhiAIAdapter } from "./adapters/xiaozhi-ai-adapter.js?v=20261220f";
+import { XiaoZhiVoiceAdapter } from "./adapters/xiaozhi-voice-adapter.js?v=20261220f";
 
 const SUPABASE_URL = "https://bbfxexlojtsnbzlidnvg.supabase.co";
 const SUPABASE_KEY = "sb_publishable_QeK3aWjo-8xWJkb52_Izqw_GnZABhLp";

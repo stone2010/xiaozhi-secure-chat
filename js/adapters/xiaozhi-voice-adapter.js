@@ -18,7 +18,7 @@ const UPLINK_FRAME_SAMPLES = 960; // 60 ms at 16 kHz
 const DOWNLINK_FRAME_MS = 60;
 // The free XiaoZhi server does not finalize ASR in auto mode by itself: it
 // needs an explicit listen:stop. We detect the end of speech locally.
-const VAD_RMS_THRESHOLD = 0.012;
+const VAD_RMS_THRESHOLD = 0.008;
 const VAD_MIN_SPEECH_MS = 250;
 const VAD_SILENCE_MS = 700;
 
@@ -65,6 +65,8 @@ export class XiaoZhiVoiceAdapter {
     this.speaking = false;
     this.stopped = false;
     this.waitingReply = false;
+    this.waitingSince = 0;
+    this.speakingSince = 0;
     this.voiceActive = false;
     this.voiceStartedAt = 0;
     this.silenceMs = 0;
@@ -100,7 +102,7 @@ export class XiaoZhiVoiceAdapter {
 
     this.onStatus("正在准备语音编码…");
     try {
-      this.codec = await import("../vendor/libopus-wasm.js?v=20261220e");
+      this.codec = await import("../vendor/libopus-wasm.js?v=20261220f");
       this.encoder = await this.codec.createEncoder({
         sampleRate: UPLINK_RATE,
         channels: UPLINK_CHANNELS,
@@ -197,6 +199,7 @@ export class XiaoZhiVoiceAdapter {
       case "tts":
         if (msg.state === "start") {
           this.speaking = true;
+          this.speakingSince = Date.now();
           this.uplinkBuffer = new Float32Array(0);
           this.voiceActive = false;
           this.silenceMs = 0;
@@ -205,7 +208,9 @@ export class XiaoZhiVoiceAdapter {
           this.onSubtitle(`小智：${msg.text}`, "bot");
         } else if (msg.state === "stop") {
           this.speaking = false;
+          this.speakingSince = 0;
           this.waitingReply = false;
+          this.waitingSince = 0;
           this.voiceActive = false;
           this.silenceMs = 0;
           // Reopen the microphone automatically after every reply.
@@ -256,8 +261,24 @@ export class XiaoZhiVoiceAdapter {
     this.silentGain.connect(this.micCtx.destination);
 
     this.processor.onaudioprocess = (event) => {
-      if (this.stopped || this.muted || this.speaking || this.waitingReply) return;
+      if (this.stopped) return;
       if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+      const now = Date.now();
+      // Safety nets: if the server forgets a tts:stop, do not stay stuck in
+      // speaking/waiting state forever.
+      if (this.speaking && this.speakingSince && now - this.speakingSince > 15000) {
+        this.speaking = false;
+        this.speakingSince = 0;
+        this._sendControl({ type: "listen", state: "start", mode: "auto" });
+        this.onState("listening");
+      }
+      if (this.waitingReply && this.waitingSince && now - this.waitingSince > 12000) {
+        this.waitingReply = false;
+        this.waitingSince = 0;
+        this._sendControl({ type: "listen", state: "start", mode: "auto" });
+        this.onState("listening");
+      }
+      if (this.muted || this.speaking || this.waitingReply) return;
       const channel = event.inputBuffer.getChannelData(0);
       const pcm16k = resampleTo16k(channel, this.micCtx.sampleRate);
       const frameMs = (channel.length / this.micCtx.sampleRate) * 1000;
@@ -285,6 +306,7 @@ export class XiaoZhiVoiceAdapter {
           this.voiceActive = false;
           this.silenceMs = 0;
           this.waitingReply = true;
+          this.waitingSince = Date.now();
           this.uplinkBuffer = new Float32Array(0);
           this._sendControl({ type: "listen", state: "stop" });
           this.onState("thinking");
@@ -297,9 +319,10 @@ export class XiaoZhiVoiceAdapter {
 
     await resumeCtx(this.playCtx);
 
-    // The official web client sends a wakeup detect first, then starts
-    // listening in auto mode (server-side VAD ends each turn).
-    this._sendControl({ type: "listen", state: "detect", text: "嘿，你好呀" });
+    // Do not send a wake-word "detect" here. On the free server that marks the
+    // connection as just woken up and ignores the first ~2 seconds of real
+    // speech, which makes the first thing the user says disappear. For a
+    // phone-call experience we open the microphone immediately instead.
     this._sendControl({ type: "listen", state: "start", mode: "auto" });
     this.onState("listening");
   }
@@ -396,6 +419,8 @@ export class XiaoZhiVoiceAdapter {
     this.decoder = null;
     this.uplinkBuffer = new Float32Array(0);
     this.waitingReply = false;
+    this.waitingSince = 0;
+    this.speakingSince = 0;
     this.voiceActive = false;
     this.silenceMs = 0;
   }
