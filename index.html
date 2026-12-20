@@ -7,7 +7,7 @@
   <meta name="description" content="小智密聊 — 和好友聊天，也和小智 AI 助手语音通话。" />
   <title>小智密聊</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%230B57D0'/%3E%3Cpath d='M18 24c0-5 4-9 9-9h10c5 0 9 4 9 9v8c0 5-4 9-9 9h-8l-8 7v-7.5C19.2 39.2 18 35.8 18 32v-8Z' fill='%23FFFFFF'/%3E%3Crect x='25' y='25' width='14' height='3' rx='1.5' fill='%230B57D0'/%3E%3Crect x='25' y='31' width='9' height='3' rx='1.5' fill='%230B57D0' opacity='0.65'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./css/styles.css?v=20261220g" />
+  <link rel="stylesheet" href="./css/styles.css?v=20261220h" />
 </head>
 <body>
   <!-- Boot gate: avoid flashing the login form while the session is restored -->
@@ -93,8 +93,8 @@
         <button class="channel-row active" id="navChatBtn" type="button">
           <div class="robot-avatar"><span>聊</span></div>
           <div class="channel-meta">
-            <div class="channel-row-line"><span class="channel-name">全部消息</span></div>
-            <div class="channel-sub">和好友聊天</div>
+            <div class="channel-row-line"><span class="channel-name">好友聊天</span></div>
+            <div class="channel-sub">选择一位好友开始聊天</div>
           </div>
         </button>
         <button class="channel-row" id="navAiBtn" type="button">
@@ -117,7 +117,7 @@
       </div>
 
       <div class="sidebar-group" id="recentChatsSection" hidden>
-        <div class="section-label">最近聊天</div>
+        <div class="section-label">好友聊天</div>
         <div id="recentChats" class="sidebar-nav"></div>
       </div>
 
@@ -147,7 +147,7 @@
           <div class="chat-avatar-sm" aria-hidden="true">聊</div>
           <div class="chat-title-group">
             <div class="chat-title">
-              <span id="headerRoomName">全部消息</span>
+              <span id="headerRoomName">好友聊天</span>
               <span class="lock-icon" title="端到端加密" aria-label="端到端加密">
                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
               </span>
@@ -165,12 +165,12 @@
         <div class="messages-inner" id="messagesList"></div>
         <div class="empty-state" id="roomEmpty">
           <div class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/></svg></div>
-          <h2>还没有消息</h2>
-          <p>去「好友与设备」添加一位朋友，就能开始聊天了。</p>
+          <h2>还没有聊天</h2>
+          <p>先添加好友，再从左侧「好友聊天」选择一位开始聊天。</p>
           <button class="pill-btn primary" type="button" data-goto="friends">去找好友</button>
         </div>
       </section>
-      <footer class="composer-wrap">
+      <footer class="composer-wrap" id="roomComposerWrap" hidden>
         <form class="composer" id="composerForm">
           <textarea id="messageInput" rows="1" placeholder="发消息…" aria-label="消息输入框" autocomplete="off"></textarea>
           <div class="composer-tools">
@@ -287,7 +287,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./js/app.js?v=20261220g"></script>
+  <script type="module" src="./js/app.js?v=20261220h"></script>
   <script>
     (() => {
       const vp = document.getElementById("messagesViewport");

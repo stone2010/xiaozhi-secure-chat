@@ -1,6 +1,6 @@
-import { deriveRoomKey, encryptPayload, decryptPayload } from "./crypto.js?v=20261220g";
-import { XiaoZhiAIAdapter } from "./adapters/xiaozhi-ai-adapter.js?v=20261220g";
-import { XiaoZhiVoiceAdapter } from "./adapters/xiaozhi-voice-adapter.js?v=20261220g";
+import { deriveRoomKey, encryptPayload, decryptPayload } from "./crypto.js?v=20261220h";
+import { XiaoZhiAIAdapter } from "./adapters/xiaozhi-ai-adapter.js?v=20261220h";
+import { XiaoZhiVoiceAdapter } from "./adapters/xiaozhi-voice-adapter.js?v=20261220h";
 
 const SUPABASE_URL = "https://bbfxexlojtsnbzlidnvg.supabase.co";
 const SUPABASE_KEY = "sb_publishable_QeK3aWjo-8xWJkb52_Izqw_GnZABhLp";
@@ -184,13 +184,15 @@ async function onSignedIn() {
   $("authGate").hidden = true;
   $("appShell").hidden = false;
   $("sidebarUser").textContent = profile?.display_name || profile?.username || "已登录";
-  currentRoomId = "main-room";
-  currentRoomName = "全部消息";
-  $("headerRoomName").textContent = currentRoomName;
-  await Promise.all([loadSocial(), loadMessages(), loadPairing()]);
+  $("headerRoomName").textContent = "好友聊天";
+  $("roomComposerWrap").hidden = true;
+  currentRoomId = null;
+  currentRoomName = "好友聊天";
+  await Promise.all([loadSocial(), loadPairing()]);
   renderAiMessages();
   subscribeRealtime();
-  switchView("room");
+  if (friends.length) startChatWithFriend(friends[0]);
+  else switchView("friends");
 }
 
 async function logout() {
@@ -223,7 +225,11 @@ function subscribeRealtime() {
 }
 
 async function loadMessages() {
-  if (!sb) return;
+  if (!sb || !currentRoomId) {
+    $("messagesList").innerHTML = "";
+    $("roomEmpty").hidden = false;
+    return;
+  }
   const { data, error } = await sb.from("messages")
     .select("*").eq("room_id", currentRoomId).order("created_at", { ascending: true }).limit(100);
   if (error) { showToast(`消息加载失败：${error.message}`); return; }
@@ -266,7 +272,7 @@ function escapeHtml(str) {
 
 async function sendRoomMessage(text) {
   const trimmed = (text || "").trim();
-  if (!trimmed) return;
+  if (!trimmed || !currentRoomId) return;
   const key = await getRoomKey(currentRoomId);
   const senderName = profile?.display_name || profile?.username || "我";
   const encrypted = await encryptPayload(key, { text: trimmed, sender_name: senderName });
@@ -376,6 +382,7 @@ function startChatWithFriend(friend) {
   currentRoomId = dmRoomId(friend.id);
   currentRoomName = friend.display_name || friend.username;
   $("headerRoomName").textContent = currentRoomName;
+  $("roomComposerWrap").hidden = false;
   localStorage.setItem("xz_link_last_room", JSON.stringify({ id: currentRoomId, name: currentRoomName }));
   switchView("room");
   loadMessages();
@@ -384,6 +391,19 @@ function startChatWithFriend(friend) {
 function renderRecentChats() {
   const box = $("recentChats");
   box.innerHTML = "";
+  if (!friends.length) {
+    const hint = document.createElement("p");
+    hint.className = "friend-hint";
+    hint.textContent = "还没有好友，先去添加一位。";
+    box.appendChild(hint);
+    const go = document.createElement("button");
+    go.className = "nav-item subtle";
+    go.type = "button";
+    go.dataset.goto = "friends";
+    go.textContent = "去找好友";
+    box.appendChild(go);
+    return;
+  }
   for (const f of friends) {
     const btn = document.createElement("button");
     btn.className = `recent-chat ${currentRoomId === dmRoomId(f.id) ? "active" : ""}`;
@@ -537,7 +557,15 @@ function bindEvents() {
   $("authForm").addEventListener("submit", handleAuthSubmit);
   $("logoutBtn").addEventListener("click", logout);
 
-  $("navChatBtn").addEventListener("click", () => switchView("room"));
+  $("navChatBtn").addEventListener("click", () => {
+    if (!friends.length) {
+      switchView("friends");
+      showToast("先添加好友，再开始聊天");
+      return;
+    }
+    if (!currentRoomId) startChatWithFriend(friends[0]);
+    else switchView("room");
+  });
   $("navAiBtn").addEventListener("click", () => switchView("ai"));
   $("navFriendsBtn").addEventListener("click", () => switchView("friends"));
   $("sendFriendRequestBtn").addEventListener("click", sendFriendRequest);

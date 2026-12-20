@@ -104,7 +104,7 @@ export class XiaoZhiVoiceAdapter {
 
     this.onStatus("正在准备语音编码…");
     try {
-      this.codec = await import("../vendor/libopus-wasm.js?v=20261220g");
+      this.codec = await import("../vendor/libopus-wasm.js?v=20261220h");
       this.encoder = await this.codec.createEncoder({
         sampleRate: UPLINK_RATE,
         channels: UPLINK_CHANNELS,
