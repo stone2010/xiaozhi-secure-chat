@@ -48,6 +48,12 @@ export class SupabaseAdapter {
         this.connected = status === "SUBSCRIBED";
       });
 
+    // Wait briefly for the channel so callers don't send before Realtime is ready.
+    const started = Date.now();
+    while (!this.connected && Date.now() - started < 6000) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+
     return this.fetchRecentMessages();
   }
 

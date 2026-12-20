@@ -13,9 +13,9 @@ const STORAGE_MESSAGES = "xz_link_messages_v1";
 const STORAGE_THEME = "xz_link_theme_v1";
 
 const DEFAULT_CONFIG = {
-  mode: "demo",
-  supabaseUrl: "",
-  supabaseKey: "",
+  mode: "supabase",
+  supabaseUrl: "https://bbfxexlojtsnbzlidnvg.supabase.co",
+  supabaseKey: "sb_publishable_QeK3aWjo-8xWJkb52_Izqw_GnZABhLp",
   roomId: "main-room",
   robotName: "小智 · 朋友端",
   deviceId: "xz-node-01",
@@ -132,7 +132,16 @@ const els = {
 function loadConfig() {
   try {
     const raw = localStorage.getItem(STORAGE_CONFIG);
-    return raw ? { ...DEFAULT_CONFIG, ...JSON.parse(raw) } : { ...DEFAULT_CONFIG };
+    if (!raw) return { ...DEFAULT_CONFIG };
+    const stored = JSON.parse(raw);
+    const merged = { ...DEFAULT_CONFIG, ...stored };
+    // Migrate older demo-only configs to the bundled Supabase project.
+    if (!stored.supabaseUrl && !stored.supabaseKey) {
+      merged.mode = DEFAULT_CONFIG.mode;
+      merged.supabaseUrl = DEFAULT_CONFIG.supabaseUrl;
+      merged.supabaseKey = DEFAULT_CONFIG.supabaseKey;
+    }
+    return merged;
   } catch {
     return { ...DEFAULT_CONFIG };
   }
@@ -270,14 +279,17 @@ function updateChromeUI() {
   els.headerRoomName.textContent = config.roomId === "main-room" ? "主联络频道" : `频道 · ${config.roomId}`;
 
   const isSupa = config.mode === "supabase" && config.supabaseUrl && config.supabaseKey;
-  els.modeChip.textContent = isSupa ? "Supabase 实时" : "演示模式";
-  els.supabaseBadge.textContent = isSupa ? "已配置" : "未连接";
-  els.supabaseBadge.classList.toggle("connected", isSupa);
-  els.sidebarRobotStatus.textContent = isSupa ? "Realtime 通道就绪" : "待机中 · 演示桥接";
-  els.headerStatusText.textContent = isSupa
+  const live = isSupa && supabase.connected;
+  els.modeChip.textContent = live ? "Supabase 实时" : isSupa ? "连接中…" : "演示模式";
+  els.supabaseBadge.textContent = live ? "已连接" : isSupa ? "未连接" : "未连接";
+  els.supabaseBadge.classList.toggle("connected", live);
+  els.sidebarRobotStatus.textContent = live ? "Realtime 通道就绪" : isSupa ? "正在连接 Supabase…" : "待机中 · 演示桥接";
+  els.headerStatusText.textContent = live
     ? `${config.robotName} · Supabase 加密通道`
-    : `${config.robotName} 待机 · 语音播报已就绪`;
-  els.demoBanner.style.display = isSupa ? "none" : "flex";
+    : isSupa
+      ? `${config.robotName} · 正在连接 Supabase…`
+      : `${config.robotName} 待机 · 语音播报已就绪`;
+  els.demoBanner.style.display = live ? "none" : "flex";
 }
 
 function renderMessages() {
@@ -649,9 +661,12 @@ async function initRuntime({ reloadMessages = false } = {}) {
         await appendEnvelope(row, { persistLocal: false });
       }
       renderMessages();
+      updateChromeUI();
       showToast("已连接 Supabase Realtime 加密通道");
       return;
     } catch (err) {
+      supabase.disconnect();
+      updateChromeUI();
       showToast(`Supabase 连接失败，已回退演示模式：${err.message}`);
     }
   } else {
