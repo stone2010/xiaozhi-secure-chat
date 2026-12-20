@@ -71,13 +71,27 @@ export class XiaoZhiVoiceAdapter {
     this.onState = onState || (() => {});
     this.stopped = false;
 
+    // Create and unlock both AudioContexts synchronously inside the click
+    // handler. Waiting until after getUserMedia/WSS handshake loses the
+    // browser's transient user activation, leaving playback suspended.
+    if (!this.micCtx) this.micCtx = new AudioContext();
+    if (!this.playCtx) this.playCtx = new AudioContext();
+    this.micCtx.resume().catch(() => {});
+    this.playCtx.resume().catch(() => {});
+    try {
+      const unlock = this.playCtx.createBufferSource();
+      unlock.buffer = this.playCtx.createBuffer(1, 1, 22050);
+      unlock.connect(this.playCtx.destination);
+      unlock.start(0);
+    } catch { /* ignore unlock failures */ }
+
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error("当前浏览器不支持麦克风采集，请在 HTTPS 页面或 localhost 打开");
     }
 
     this.onStatus("正在准备语音编码…");
     try {
-      this.codec = await import("../vendor/libopus-wasm.js");
+      this.codec = await import("../vendor/libopus-wasm.js?v=20261220d");
       this.encoder = await this.codec.createEncoder({
         sampleRate: UPLINK_RATE,
         channels: UPLINK_CHANNELS,
@@ -213,7 +227,6 @@ export class XiaoZhiVoiceAdapter {
       throw new Error(`无法访问麦克风：${err?.message || err}`);
     }
 
-    this.micCtx = new AudioContext();
     await resumeCtx(this.micCtx);
 
     const source = this.micCtx.createMediaStreamSource(this.micStream);
@@ -234,11 +247,6 @@ export class XiaoZhiVoiceAdapter {
       this._enqueueUplink(pcm16k);
     };
 
-    try {
-      this.playCtx = new AudioContext({ sampleRate: this.downlinkRate });
-    } catch {
-      this.playCtx = new AudioContext();
-    }
     await resumeCtx(this.playCtx);
 
     // The official web client sends a wakeup detect first, then starts
