@@ -116,7 +116,17 @@
           </button>
         </div>
       </header>
-      <section class="messages-viewport" id="messagesViewport" aria-label="聊天记录"><div class="messages-inner" id="messagesList"></div></section>
+      <section class="messages-viewport" id="messagesViewport" aria-label="聊天记录">
+        <div class="messages-inner" id="messagesList"></div>
+        <div class="empty-state" id="roomEmpty">
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/></svg>
+          </div>
+          <h2>还没有消息</h2>
+          <p>去「好友」添加一位朋友，就能开始聊天了。</p>
+          <button class="pill-btn primary" type="button" data-goto="friends">去找好友</button>
+        </div>
+      </section>
       <footer class="composer-wrap">
         <form class="composer" id="composerForm">
           <textarea id="messageInput" rows="1" placeholder="输入消息…" aria-label="消息输入框"></textarea>
@@ -203,9 +213,10 @@
       <div class="ai-subtitle" id="aiSubtitle">接通后直接说话即可</div>
       <div class="call-controls">
         <button class="call-ctrl-btn" id="aiMuteBtn" type="button" title="静音" aria-label="静音"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg></button>
+        <button class="call-done-btn" id="aiDoneBtn" type="button">我说完了</button>
         <button class="call-ctrl-btn hangup" id="aiHangupBtn" type="button" title="挂断" aria-label="挂断通话"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="23" y1="1" x2="1" y2="23"/></svg></button>
       </div>
-      <div class="call-note">语音由 xiaozhi.me 免费模型处理 · 不留存</div>
+      <div class="call-note">直接说话即可；如果小智没有回应，点「我说完了」再试一次</div>
     </div>
   </div>
 

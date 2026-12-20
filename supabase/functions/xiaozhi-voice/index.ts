@@ -48,6 +48,13 @@ Deno.serve(async (req) => {
   const { socket: browser, response } = Deno.upgradeWebSocket(req);
   let upstream: InstanceType<typeof WebSocket> | null = null;
   let closed = false;
+  const pending: Array<string | Uint8Array> = [];
+
+  const notify = (message: string) => {
+    if (browser.readyState === 1) {
+      try { browser.send(JSON.stringify({ type: "error", message })); } catch { /* ignore */ }
+    }
+  };
 
   const shutdown = () => {
     if (closed) return;
@@ -55,6 +62,26 @@ Deno.serve(async (req) => {
     try { upstream?.close(); } catch { /* ignore */ }
     try { browser.close(); } catch { /* ignore */ }
   };
+
+  // Register browser handlers immediately. Messages sent before the upstream
+  // handshake finishes are buffered rather than silently dropped.
+  browser.onmessage = (event) => {
+    if (closed) return;
+    if (typeof event.data === "string") {
+      // Reject malformed control frames locally so they never reach XiaoZhi.
+      try { JSON.parse(event.data); } catch { notify("消息格式错误"); return; }
+    }
+    if (!upstream || upstream.readyState !== WebSocket.OPEN) {
+      if (pending.length < 256) pending.push(event.data);
+      return;
+    }
+    try {
+      if (typeof event.data === "string") upstream.send(event.data);
+      else upstream.send(new Uint8Array(event.data as ArrayBuffer));
+    } catch { shutdown(); }
+  };
+  browser.onclose = shutdown;
+  browser.onerror = shutdown;
 
   (async () => {
     const cfg = await getBridgeConfig();
@@ -83,29 +110,28 @@ Deno.serve(async (req) => {
           frame_duration: 60,
         },
       }));
+      for (const item of pending.splice(0)) {
+        try { upstream?.send(item); } catch { /* ignore */ }
+      }
     });
 
     upstream.on("message", (raw: unknown, isBinary: boolean) => {
       if (closed || browser.readyState !== 1) return; // 1 = OPEN
       try {
-        if (isBinary) browser.send(new Uint8Array(raw as ArrayBuffer));
+        if (isBinary) browser.send(new Uint8Array(raw as Buffer));
         else browser.send(String(raw));
       } catch { shutdown(); }
     });
 
     upstream.on("close", shutdown);
-    upstream.on("error", shutdown);
-
-    browser.onmessage = (event) => {
-      if (closed || !upstream || upstream.readyState !== WebSocket.OPEN) return;
-      try {
-        if (typeof event.data === "string") upstream.send(event.data);
-        else upstream.send(new Uint8Array(event.data as ArrayBuffer));
-      } catch { shutdown(); }
-    };
-    browser.onclose = shutdown;
-    browser.onerror = shutdown;
-  })().catch(() => shutdown());
+    upstream.on("error", () => {
+      notify("小智服务连接失败，请稍后重试");
+      shutdown();
+    });
+  })().catch(() => {
+    notify("小智语音服务暂时不可用，请稍后重试");
+    shutdown();
+  });
 
   return response;
 });

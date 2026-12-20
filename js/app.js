@@ -166,6 +166,7 @@ async function onSignedIn() {
   currentRoomName = "全部消息";
   $("headerRoomName").textContent = currentRoomName;
   await Promise.all([loadSocial(), loadMessages(), loadPairing()]);
+  renderAiMessages();
   subscribeRealtime();
   switchView("room");
 }
@@ -204,6 +205,7 @@ async function loadMessages() {
   if (error) { showToast(`消息加载失败：${error.message}`); return; }
   const list = $("messagesList");
   list.innerHTML = "";
+  $("roomEmpty").hidden = (data || []).length > 0;
   for (const row of data || []) appendMessage(row);
 }
 
@@ -226,6 +228,7 @@ async function appendMessage(row) {
       <div class="msg-meta"><span>${fmtTime(row.created_at)}</span></div>
     </div>`;
   $("messagesList").appendChild(el);
+  $("roomEmpty").hidden = true;
   const vp = $("messagesViewport");
   requestAnimationFrame(() => { vp.scrollTop = vp.scrollHeight; });
 }
@@ -392,10 +395,20 @@ function renderAiMessages() {
   const log = $("aiChatLog");
   log.innerHTML = "";
   if (!aiMessages.length) {
-    const welcome = document.createElement("div");
-    welcome.className = "ai-welcome";
-    welcome.textContent = "你好！我是小智。打字或点右上角电话语音聊天都可以。";
-    log.appendChild(welcome);
+    const hero = document.createElement("div");
+    hero.className = "ai-hero";
+    hero.innerHTML = `
+      <div class="ai-hero-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="4"/><path d="M12 3v4"/><circle cx="9.5" cy="13" r="1.3" fill="currentColor" stroke="none"/><circle cx="14.5" cy="13" r="1.3" fill="currentColor" stroke="none"/></svg>
+      </div>
+      <h2>你好，我是小智</h2>
+      <p>打字聊天，或者点右上角电话直接和我说话。<br />免费模型，回复会比较简短。</p>
+      <div class="ai-suggestions">
+        <button type="button" data-suggest="你好呀">你好呀</button>
+        <button type="button" data-suggest="给我讲个冷笑话">讲个冷笑话</button>
+        <button type="button" data-suggest="今天天气不错">聊聊天</button>
+      </div>`;
+    log.appendChild(hero);
     return;
   }
   for (const item of aiMessages) {
@@ -449,6 +462,10 @@ async function openAiCall() {
     await aiVoice.start({
       onStatus: (text) => { $("aiCallStatus").textContent = text; },
       onSubtitle: (text) => { $("aiSubtitle").textContent = text; },
+      onState: (state) => {
+        const labels = { listening: "在听你说…", speaking: "小智正在说…", thinking: "小智思考中…", closed: "通话已结束" };
+        if (labels[state]) $("aiCallStatus").textContent = labels[state];
+      },
     });
     clearInterval(aiCallTimerId);
     aiCallTimerId = setInterval(() => {
@@ -521,12 +538,23 @@ function bindEvents() {
   });
   $("aiCallBtn").addEventListener("click", openAiCall);
   $("aiHangupBtn").addEventListener("click", closeAiCall);
+  $("aiDoneBtn").addEventListener("click", () => {
+    aiVoice?.finishSpeaking();
+    $("aiCallStatus").textContent = "小智思考中…";
+  });
   $("aiMuteBtn").addEventListener("click", () => {
     aiMuted = !aiMuted;
     aiVoice?.setMuted(aiMuted);
     $("aiMuteBtn").classList.toggle("muted", aiMuted);
   });
   $("headerCallBtn").addEventListener("click", () => switchView("ai"));
+
+  document.addEventListener("click", (e) => {
+    const goto = e.target.closest("[data-goto]");
+    if (goto) switchView(goto.dataset.goto);
+    const suggest = e.target.closest("[data-suggest]");
+    if (suggest) sendAiMessage(suggest.dataset.suggest);
+  });
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !$("aiCallOverlay").hidden) closeAiCall();
@@ -535,4 +563,5 @@ function bindEvents() {
 
 applyTheme(localStorage.getItem("xz_link_theme_v1") || "light");
 bindEvents();
+renderAiMessages();
 initSupabase().catch((err) => { showToast(`初始化失败：${err.message}`); showAuth(); });
