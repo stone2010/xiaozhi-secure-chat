@@ -1,6 +1,6 @@
-import { deriveRoomKey, encryptPayload, decryptPayload } from "./crypto.js?v=20261220f";
-import { XiaoZhiAIAdapter } from "./adapters/xiaozhi-ai-adapter.js?v=20261220f";
-import { XiaoZhiVoiceAdapter } from "./adapters/xiaozhi-voice-adapter.js?v=20261220f";
+import { deriveRoomKey, encryptPayload, decryptPayload } from "./crypto.js?v=20261220g";
+import { XiaoZhiAIAdapter } from "./adapters/xiaozhi-ai-adapter.js?v=20261220g";
+import { XiaoZhiVoiceAdapter } from "./adapters/xiaozhi-voice-adapter.js?v=20261220g";
 
 const SUPABASE_URL = "https://bbfxexlojtsnbzlidnvg.supabase.co";
 const SUPABASE_KEY = "sb_publishable_QeK3aWjo-8xWJkb52_Izqw_GnZABhLp";
@@ -11,8 +11,9 @@ const ROOM_PASSPHRASE = "xiaozhi-link-room-key";
 const $ = (id) => document.getElementById(id);
 let sb = null;
 let session = null;
+let signedInUserId = null;
 let profile = null;
-let roomKey = null;
+const roomKeys = new Map();
 let currentRoomId = "main-room";
 let currentRoomName = "全部消息";
 let friends = [];
@@ -39,6 +40,13 @@ function showToast(msg) {
 
 function fmtTime(iso) {
   return new Date(iso || Date.now()).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+async function getRoomKey(roomId) {
+  if (!roomKeys.has(roomId)) {
+    roomKeys.set(roomId, deriveRoomKey(ROOM_PASSPHRASE, roomId));
+  }
+  return roomKeys.get(roomId);
 }
 
 function applyTheme(theme) {
@@ -80,23 +88,33 @@ function setAuthMode(mode) {
 }
 
 async function initSupabase() {
-  const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
-  sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-  });
-  const { data } = await sb.auth.getSession();
-  session = data.session;
-  if (session) await onSignedIn();
-  else showAuth();
-
-  sb.auth.onAuthStateChange((_event, next) => {
-    session = next;
-    if (next) onSignedIn();
+  const boot = $("bootGate");
+  try {
+    const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
+    sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+    });
+    const { data } = await sb.auth.getSession();
+    session = data.session;
+    if (session) await onSignedIn();
     else showAuth();
-  });
+    if (boot) boot.hidden = true;
+
+    sb.auth.onAuthStateChange((_event, next) => {
+      session = next;
+      if (next) onSignedIn();
+      else showAuth();
+    });
+  } catch (err) {
+    if (boot) boot.hidden = true;
+    showAuth();
+    throw err;
+  }
 }
 
 function showAuth() {
+  const boot = $("bootGate");
+  if (boot) boot.hidden = true;
   $("authGate").hidden = false;
   $("appShell").hidden = true;
 }
@@ -157,11 +175,15 @@ async function ensureProfile() {
 }
 
 async function onSignedIn() {
+  if (!session?.user) return;
+  if (signedInUserId === session.user.id) return;
+  signedInUserId = session.user.id;
   profile = await ensureProfile();
+  const boot = $("bootGate");
+  if (boot) boot.hidden = true;
   $("authGate").hidden = true;
   $("appShell").hidden = false;
   $("sidebarUser").textContent = profile?.display_name || profile?.username || "已登录";
-  roomKey = await deriveRoomKey(ROOM_PASSPHRASE, "main-room");
   currentRoomId = "main-room";
   currentRoomName = "全部消息";
   $("headerRoomName").textContent = currentRoomName;
@@ -173,6 +195,8 @@ async function onSignedIn() {
 
 async function logout() {
   await sb.auth.signOut();
+  signedInUserId = null;
+  profile = null;
   realtimeChannel && sb.removeChannel(realtimeChannel);
   realtimeChannel = null;
   friends = [];
@@ -211,19 +235,22 @@ async function loadMessages() {
 
 async function appendMessage(row) {
   if ($("messagesList").querySelector(`[data-id="${row.id}"]`)) return;
+  const key = await getRoomKey(row.room_id);
   let text = "[无法解密]";
+  let senderName = row.sender_name || "好友";
   try {
-    const plain = await decryptPayload(roomKey, row.iv, row.ciphertext);
+    const plain = await decryptPayload(key, row.iv, row.ciphertext);
     text = plain.text || "";
+    senderName = plain.sender_name || senderName;
   } catch { /* keep placeholder */ }
   const mine = row.sender === session?.user?.id;
   const el = document.createElement("div");
   el.className = `msg-row ${mine ? "me" : "friend"}`;
   el.dataset.id = row.id;
   el.innerHTML = `
-    <div class="msg-avatar ${mine ? "me" : "friend"}">${mine ? "我" : (row.sender_name || "友").slice(0, 1)}</div>
+    <div class="msg-avatar ${mine ? "me" : "friend"}">${mine ? "我" : senderName.slice(0, 1)}</div>
     <div class="msg-col">
-      ${mine ? "" : `<div class="msg-sender"><span>${escapeHtml(row.sender_name || "好友")}</span></div>`}
+      ${mine ? "" : `<div class="msg-sender"><span>${escapeHtml(senderName)}</span></div>`}
       <div class="msg-bubble">${escapeHtml(text)}</div>
       <div class="msg-meta"><span>${fmtTime(row.created_at)}</span></div>
     </div>`;
@@ -240,10 +267,13 @@ function escapeHtml(str) {
 async function sendRoomMessage(text) {
   const trimmed = (text || "").trim();
   if (!trimmed) return;
-  const encrypted = await encryptPayload(roomKey, { text: trimmed, sender_name: profile?.display_name || profile?.username || "我" });
+  const key = await getRoomKey(currentRoomId);
+  const senderName = profile?.display_name || profile?.username || "我";
+  const encrypted = await encryptPayload(key, { text: trimmed, sender_name: senderName });
   const { error } = await sb.from("messages").insert({
     room_id: currentRoomId,
     sender: session.user.id,
+    sender_name: senderName,
     type: "text",
     alg: encrypted.alg,
     iv: encrypted.iv,

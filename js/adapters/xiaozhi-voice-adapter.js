@@ -66,6 +66,8 @@ export class XiaoZhiVoiceAdapter {
     this.stopped = false;
     this.waitingReply = false;
     this.waitingSince = 0;
+    this.gotStt = false;
+    this.noiseFloor = 0;
     this.speakingSince = 0;
     this.voiceActive = false;
     this.voiceStartedAt = 0;
@@ -102,7 +104,7 @@ export class XiaoZhiVoiceAdapter {
 
     this.onStatus("正在准备语音编码…");
     try {
-      this.codec = await import("../vendor/libopus-wasm.js?v=20261220f");
+      this.codec = await import("../vendor/libopus-wasm.js?v=20261220g");
       this.encoder = await this.codec.createEncoder({
         sampleRate: UPLINK_RATE,
         channels: UPLINK_CHANNELS,
@@ -192,6 +194,7 @@ export class XiaoZhiVoiceAdapter {
     switch (msg.type) {
       case "stt":
         if (msg.text) {
+          this.gotStt = true;
           this.onState("thinking");
           this.onSubtitle(`你：${msg.text}`, "user");
         }
@@ -199,6 +202,7 @@ export class XiaoZhiVoiceAdapter {
       case "tts":
         if (msg.state === "start") {
           this.speaking = true;
+          this.gotStt = true;
           this.speakingSince = Date.now();
           this.uplinkBuffer = new Float32Array(0);
           this.voiceActive = false;
@@ -272,9 +276,11 @@ export class XiaoZhiVoiceAdapter {
         this._sendControl({ type: "listen", state: "start", mode: "auto" });
         this.onState("listening");
       }
-      if (this.waitingReply && this.waitingSince && now - this.waitingSince > 12000) {
+      const waited = this.waitingSince ? now - this.waitingSince : 0;
+      if (this.waitingReply && this.waitingSince && (waited > 15000 || (!this.gotStt && waited > 3000))) {
         this.waitingReply = false;
         this.waitingSince = 0;
+        this.gotStt = false;
         this._sendControl({ type: "listen", state: "start", mode: "auto" });
         this.onState("listening");
       }
@@ -290,8 +296,12 @@ export class XiaoZhiVoiceAdapter {
         count += 1;
       }
       const rms = count ? Math.sqrt(sum / count) : 0;
+      // Adaptive noise floor: works for quiet laptops and noisy rooms.
+      if (!this.noiseFloor || rms < this.noiseFloor) this.noiseFloor = rms;
+      else this.noiseFloor = this.noiseFloor * 0.98 + rms * 0.02;
+      const threshold = Math.max(VAD_RMS_THRESHOLD, this.noiseFloor * 3);
 
-      if (rms >= VAD_RMS_THRESHOLD) {
+      if (rms >= threshold) {
         if (!this.voiceActive) {
           this.voiceActive = true;
           this.voiceStartedAt = Date.now();
@@ -307,6 +317,7 @@ export class XiaoZhiVoiceAdapter {
           this.silenceMs = 0;
           this.waitingReply = true;
           this.waitingSince = Date.now();
+          this.gotStt = false;
           this.uplinkBuffer = new Float32Array(0);
           this._sendControl({ type: "listen", state: "stop" });
           this.onState("thinking");
@@ -420,6 +431,8 @@ export class XiaoZhiVoiceAdapter {
     this.uplinkBuffer = new Float32Array(0);
     this.waitingReply = false;
     this.waitingSince = 0;
+    this.gotStt = false;
+    this.noiseFloor = 0;
     this.speakingSince = 0;
     this.voiceActive = false;
     this.silenceMs = 0;
