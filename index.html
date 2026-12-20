@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FFFFFF" id="theme-color-meta" />
+  <meta name="description" content="小智加密通话与聊天终端 — 专为无手机朋友设计的 Google Material 3 端到端加密聊天网站，支持 Supabase 后端与小智机器人桥接。" />
+  <title>小智密聊 · XiaoZhi Link</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%231A73E8'/%3E%3Cpath d='M20 26c0-5.5 4.5-10 10-10h4c5.5 0 10 4.5 10 10v4c0 5.5-4.5 10-10 10h-2l-7 6v-6.2C22 38.4 20 34.5 20 30v-4Z' fill='%23FFFFFF'/%3E%3Ccircle cx='28' cy='28' r='2.6' fill='%234285F4'/%3E%3Ccircle cx='36' cy='28' r='2.6' fill='%2334A853'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Mobile backdrop -->
+    <div class="drawer-backdrop" id="drawerBackdrop" aria-hidden="true"></div>
+
+    <!-- Left Navigation / Device Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="设备与房间面板">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <span class="dot dot-blue"></span>
+            <span class="dot dot-red"></span>
+            <span class="dot dot-yellow"></span>
+            <span class="dot dot-green"></span>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">小智密聊</span>
+            <span class="brand-sub">XiaoZhi Link</span>
+          </div>
+        </div>
+        <button class="icon-btn mobile-only" id="closeSidebarBtn" aria-label="关闭侧边栏">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Primary Call Action -->
+      <button class="fab-call" id="sidebarCallBtn" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        <span>发起加密语音通话</span>
+      </button>
+
+      <!-- XiaoZhi Robot Status Card -->
+      <section class="device-card" aria-label="小智机器人状态">
+        <div class="device-card-top">
+          <div class="robot-avatar">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="7" width="16" height="12" rx="4"/>
+              <path d="M12 3v4"/>
+              <circle cx="9.5" cy="13" r="1.2" fill="currentColor" stroke="none"/>
+              <circle cx="14.5" cy="13" r="1.2" fill="currentColor" stroke="none"/>
+              <path d="M9.5 16h5"/>
+            </svg>
+            <span class="status-ring online" id="sidebarRobotDot"></span>
+          </div>
+          <div class="device-meta">
+            <div class="device-name" id="sidebarRobotName">小智 · 朋友端</div>
+            <div class="device-status" id="sidebarRobotStatus">待机中 · 演示桥接</div>
+          </div>
+        </div>
+        <div class="device-chips">
+          <span class="chip chip-blue" id="modeChip">演示模式</span>
+          <span class="chip chip-green" id="e2eeChip">AES-256-GCM</span>
+        </div>
+        <div class="device-id-row">
+          <span>设备 ID</span>
+          <code id="sidebarDeviceId">xz-node-01</code>
+        </div>
+      </section>
+
+      <!-- Identity Switcher (for testing & collaboration) -->
+      <div class="sidebar-section">
+        <div class="section-label">当前身份</div>
+        <div class="segmented" role="tablist" aria-label="选择发送身份">
+          <button class="seg-btn active" data-role="me" role="tab" aria-selected="true">我</button>
+          <button class="seg-btn" data-role="collaborator" role="tab" aria-selected="false">协作者</button>
+          <button class="seg-btn" data-role="friend" role="tab" aria-selected="false">小智端</button>
+        </div>
+      </div>
+
+      <!-- Quick Menu -->
+      <nav class="sidebar-nav" aria-label="配置与工具">
+        <div class="section-label">连接与安全</div>
+        <button class="nav-item" id="openSupabaseSettingsBtn" type="button">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>
+          <span>Supabase 后端接入</span>
+          <span class="nav-badge" id="supabaseBadge">未连接</span>
+        </button>
+        <button class="nav-item" id="openRobotSettingsBtn" type="button">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span>小智机器人桥接</span>
+        </button>
+        <button class="nav-item" id="openSecuritySettingsBtn" type="button">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <span>端到端加密密钥</span>
+        </button>
+        <button class="nav-item" id="openProtocolBtn" type="button">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          <span>协作接口协议</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="footer-btn" id="themeToggleBtn" type="button" aria-label="切换深色模式">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <span id="themeLabel">浅色模式</span>
+        </button>
+        <button class="footer-btn danger-hover" id="clearChatBtn" type="button" title="清空本地消息记录">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+          <span>清空</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Chat Workspace -->
+    <main class="chat-main">
+      <!-- Top App Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-only" id="openSidebarBtn" aria-label="打开菜单">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+          </button>
+          <div class="topbar-title-group">
+            <div class="topbar-title">
+              <span id="headerRoomName">主联络频道</span>
+              <span class="e2ee-pill" title="浏览器原生 Web Crypto AES-256-GCM 端到端加密">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                <span>已加密</span>
+              </span>
+            </div>
+            <div class="topbar-subtitle">
+              <span class="live-dot" id="headerLiveDot"></span>
+              <span id="headerStatusText">小智机器人待机 · 语音播报已就绪</span>
+            </div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn accent" id="headerCallBtn" type="button" title="发起加密语音通话" aria-label="发起加密语音通话">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+          </button>
+          <button class="icon-btn" id="toggleCipherBtn" type="button" title="切换显示/隐藏密文摘要" aria-label="切换显示密文摘要">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </button>
+          <button class="icon-btn" id="headerSettingsBtn" type="button" title="设置" aria-label="打开设置">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Info Banner (dismissible) -->
+      <div class="info-banner" id="demoBanner">
+        <div class="info-banner-content">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+          <span>当前为 <strong>静态演示模式</strong>（消息已在本地 AES-256-GCM 加密）。接入 Supabase 与小智桥接后即可跨设备实时互通。</span>
+        </div>
+        <button class="banner-action" id="bannerConfigBtn" type="button">去配置</button>
+        <button class="banner-close" id="bannerCloseBtn" type="button" aria-label="关闭提示">×</button>
+      </div>
+
+      <!-- Messages Stream -->
+      <section class="messages-viewport" id="messagesViewport" aria-label="加密聊天记录">
+        <div class="messages-inner" id="messagesList">
+          <!-- Messages rendered dynamically -->
+        </div>
+      </section>
+
+      <!-- Quick TTS / Prompt Suggestions -->
+      <div class="quick-bar" id="quickBar" aria-label="快捷语音播报">
+        <button class="quick-chip" data-text="嘿，今天过得怎么样？有空聊聊吗">👋 问候一下</button>
+        <button class="quick-chip" data-text="小智帮我播报：晚上记得按时吃饭休息！">🍚 提醒吃饭</button>
+        <button class="quick-chip" data-text="方便的话对着小智回我一句语音吧">🎙️ 邀请语音</button>
+      </div>
+
+      <!-- Floating Pill Composer -->
+      <footer class="composer-wrap">
+        <div class="recording-bar" id="recordingBar" hidden>
+          <span class="rec-dot"></span>
+          <span class="rec-label">正在录音</span>
+          <span class="rec-timer" id="recTimer">00:00</span>
+          <div class="rec-spacer"></div>
+          <button class="pill-btn ghost" id="cancelRecBtn" type="button">取消</button>
+          <button class="pill-btn primary" id="sendRecBtn" type="button">加密发送语音</button>
+        </div>
+
+        <form class="composer" id="composerForm">
+          <button class="composer-icon-btn" id="voiceRecordBtn" type="button" title="录制加密语音消息" aria-label="录制语音">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+          </button>
+
+          <textarea
+            id="messageInput"
+            rows="1"
+            placeholder="输入消息，将加密发送并推送给小智播报…"
+            aria-label="消息输入框"
+            autocomplete="off"
+          ></textarea>
+
+          <button class="composer-icon-btn subtle" id="ttsToggleBtn" type="button" title="发送时同步请求小智语音播报 (TTS)" aria-pressed="true">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          </button>
+
+          <button class="send-btn" id="sendBtn" type="submit" aria-label="加密发送">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </form>
+        <div class="composer-hint">
+          <span>当前以 <strong id="composerRoleHint">我</strong> 发送 · 端到端 AES-256-GCM 加密 · <span id="ttsStatusHint">小智自动播报开</span></span>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Encrypted Voice Call Overlay -->
+  <div class="call-overlay" id="callOverlay" hidden role="dialog" aria-modal="true" aria-label="加密语音通话">
+    <div class="call-card">
+      <div class="call-top-badge">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        <span>端到端加密通话通道</span>
+      </div>
+
+      <div class="call-avatar-wrap">
+        <div class="call-ripple"></div>
+        <div class="call-ripple delay"></div>
+        <div class="call-avatar">
+          <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="7" width="16" height="12" rx="4"/>
+            <path d="M12 3v4"/>
+            <circle cx="9.5" cy="13" r="1.4" fill="currentColor" stroke="none"/>
+            <circle cx="14.5" cy="13" r="1.4" fill="currentColor" stroke="none"/>
+            <path d="M9.5 16h5"/>
+          </svg>
+        </div>
+      </div>
+
+      <h2 class="call-name" id="callTargetName">小智 · 朋友端</h2>
+      <p class="call-status" id="callStatusText">正在呼叫小智桥接节点…</p>
+      <div class="call-timer" id="callTimer">00:00</div>
+
+      <div class="call-waveform" id="callWaveform" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+
+      <div class="call-controls">
+        <button class="call-ctrl-btn" id="callMuteBtn" type="button" title="静音" aria-label="静音">
+          <svg class="mic-on" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+          <svg class="mic-off" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/></svg>
+        </button>
+        <button class="call-ctrl-btn hangup" id="callHangupBtn" type="button" title="挂断通话" aria-label="挂断通话">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="23" y1="1" x2="1" y2="23"/></svg>
+        </button>
+        <button class="call-ctrl-btn" id="callSpeakerBtn" type="button" title="免提 / 播报" aria-label="免提">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        </button>
+      </div>
+      <div class="call-note" id="callNote">演示模式下展示本地麦克风电平与通话 UI；接入 Supabase Realtime 后可进行 WebRTC 信令互通。</div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal" hidden role="dialog" aria-modal="true" aria-label="系统设置">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>连接与协作设置</h3>
+        <button class="icon-btn" id="closeSettingsBtn" type="button" aria-label="关闭设置">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-tabs" role="tablist">
+        <button class="tab-btn active" data-tab="supabase" role="tab">Supabase 后端</button>
+        <button class="tab-btn" data-tab="robot" role="tab">小智机器人</button>
+        <button class="tab-btn" data-tab="security" role="tab">端到端加密</button>
+        <button class="tab-btn" data-tab="protocol" role="tab">桥接协议</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Tab: Supabase -->
+        <div class="tab-pane active" data-pane="supabase">
+          <p class="pane-desc">填入你的 Supabase 项目信息后，消息和通话信令将切换为 Realtime 实时同步（数据仅保存在你的浏览器本地）。建表脚本见仓库 <code>supabase/schema.sql</code>。</p>
+          <label class="field">
+            <span>运行模式</span>
+            <select id="cfgMode">
+              <option value="demo">静态演示模式（本地加密 + 小智模拟回复）</option>
+              <option value="supabase">Supabase Realtime 模式（需填下方参数）</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Supabase Project URL</span>
+            <input id="cfgSupabaseUrl" type="url" placeholder="https://xxxxxxxx.supabase.co" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span>Supabase Anon Public Key</span>
+            <input id="cfgSupabaseKey" type="password" placeholder="eyJhbGciOiJIUzI1NiIs..." autocomplete="off" />
+          </label>
+          <label class="field">
+            <span>房间频道 ID (room_id)</span>
+            <input id="cfgRoomId" type="text" placeholder="main-room" />
+          </label>
+        </div>
+
+        <!-- Tab: XiaoZhi Robot -->
+        <div class="tab-pane" data-pane="robot">
+          <p class="pane-desc">为你和协作者的「小智」机器人准备的接入参数。支持 WebSocket 或 Webhook 转发加密消息，由小智端进行语音播报 (TTS) 与语音回传 (ASR)。</p>
+          <label class="field">
+            <span>机器人显示名称</span>
+            <input id="cfgRobotName" type="text" placeholder="小智 · 朋友端" />
+          </label>
+          <label class="field">
+            <span>设备节点 ID (device_id)</span>
+            <input id="cfgDeviceId" type="text" placeholder="xz-node-01" />
+          </label>
+          <label class="field">
+            <span>自定义 WebSocket 桥接地址（可选）</span>
+            <input id="cfgWsUrl" type="url" placeholder="wss://your-bridge.example.com/ws" />
+          </label>
+          <label class="field checkbox-field">
+            <input id="cfgAutoSimulate" type="checkbox" checked />
+            <span>演示模式下开启小智自动模拟回话</span>
+          </label>
+        </div>
+
+        <!-- Tab: Security -->
+        <div class="tab-pane" data-pane="security">
+          <p class="pane-desc">使用浏览器原生 <strong>Web Crypto API</strong>（PBKDF2-SHA256 派生密钥 + AES-256-GCM 加密）。只有持有相同房间口令的设备才能解密正文。</p>
+          <label class="field">
+            <span>房间共享加密口令</span>
+            <div class="input-with-btn">
+              <input id="cfgPassphrase" type="password" placeholder="输入只有你们三人知道的口令" />
+              <button class="pill-btn ghost" id="togglePassVisBtn" type="button">显示</button>
+            </div>
+          </label>
+          <div class="security-info-box">
+            <div><strong>当前密钥指纹：</strong><code id="keyFingerprint">计算中…</code></div>
+            <div class="muted">将相同口令发给协作者和小智桥接服务，即可实现真正的端到端加密。</div>
+          </div>
+          <div class="inline-actions">
+            <button class="pill-btn ghost" id="genPassphraseBtn" type="button">生成随机强口令</button>
+            <button class="pill-btn ghost" id="copyPassphraseBtn" type="button">复制口令</button>
+          </div>
+        </div>
+
+        <!-- Tab: Protocol -->
+        <div class="tab-pane" data-pane="protocol">
+          <p class="pane-desc">把下面这份 JSON 协议发给负责小智机器人的协作者即可快速对接。所有消息正文均放在 <code>ciphertext</code> 中加密传输：</p>
+          <pre class="code-block" id="protocolSpec"></pre>
+          <button class="pill-btn ghost" id="copyProtocolBtn" type="button">复制协议示例</button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="pill-btn ghost" id="resetSettingsBtn" type="button">恢复默认</button>
+        <button class="pill-btn primary" id="saveSettingsBtn" type="button">保存并应用</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
