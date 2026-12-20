@@ -1,0 +1,4 @@
+project_id = "bbfxexlojtsnbzlidnvg"
+
+[functions.xiaozhi-ai]
+verify_jwt = false

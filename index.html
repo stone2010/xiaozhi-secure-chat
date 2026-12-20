@@ -98,6 +98,11 @@
           <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
           <span>协作接口协议</span>
         </button>
+        <button class="nav-item" id="openAiAssistantBtn" type="button">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7L19 16z"/></svg>
+          <span>小智 AI 助手</span>
+          <span class="nav-badge ai">免费</span>
+        </button>
       </nav>
 
       <div class="sidebar-footer">
@@ -352,6 +357,29 @@
         <button class="pill-btn ghost" id="resetSettingsBtn" type="button">恢复默认</button>
         <button class="pill-btn primary" id="saveSettingsBtn" type="button">保存并应用</button>
       </div>
+    </div>
+  </div>
+
+  <!-- XiaoZhi AI Assistant Modal -->
+  <div class="modal-backdrop" id="aiModal" hidden role="dialog" aria-modal="true" aria-label="小智 AI 助手">
+    <div class="modal-card ai-modal-card">
+      <div class="modal-header">
+        <h3>小智 · AI 助手</h3>
+        <span class="ai-status" id="aiStatus">免费模型</span>
+        <button class="icon-btn" id="closeAiModalBtn" type="button" aria-label="关闭 AI 助手">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="ai-chat-log" id="aiChatLog" aria-live="polite">
+        <div class="ai-welcome">你好！我是小智，由 xiaozhi.me 免费模型驱动。可以跟我闲聊、问问题、让我帮忙出主意。</div>
+      </div>
+      <form class="ai-composer" id="aiComposer">
+        <textarea id="aiInput" rows="1" placeholder="和小智聊聊…" aria-label="给小智 AI 助手的消息"></textarea>
+        <button class="send-btn" id="aiSendBtn" type="submit" aria-label="发送给小智">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </form>
+      <div class="ai-note">由 xiaozhi.me 免费模型提供 · 此对话不经过加密房间，也不会写入 Supabase</div>
     </div>
   </div>
 

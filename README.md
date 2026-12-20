@@ -7,6 +7,7 @@
 - 📱 **双端现代适配**：桌面端侧边栏 + 移动端抽屉菜单，支持浅色 / 深色模式切换、`100dvh` 安全区适配。
 - 🤖 **小智机器人桥接层**：内置 `js/adapters/xiaozhi-adapter.js` 与 JSON 协议规范，方便协作者对接。
 - ⚡ **Supabase 即插即用**：内置 `js/adapters/supabase-adapter.js` 与建表脚本 `supabase/schema.sql`，填入 URL 和 Anon Key 即可切换为 Realtime 实时互通。
+- ✨ **小智 AI 助手（免费）**：侧边栏「小智 AI 助手」可直接使用 xiaozhi.me 官方免费模型聊天。浏览器无法自定义 WebSocket 请求头，因此通过 `supabase/functions/xiaozhi-ai` 这个 Edge Function 在服务端完成设备协议握手；此对话不加密、不写入 Supabase 消息表。
 
 ## 目录结构
 
@@ -19,9 +20,11 @@
 │   ├── crypto.js                     # AES-256-GCM 端到端加密工具
 │   └── adapters/
 │       ├── xiaozhi-adapter.js        # 小智机器人桥接适配层 & 协议定义
+│       ├── xiaozhi-ai-adapter.js     # 小智免费模型 Edge Function 客户端
 │       └── supabase-adapter.js       # Supabase Realtime 后端适配层
 └── supabase/
-    └── schema.sql                    # Supabase 建表 + RLS + Realtime 初始化 SQL
+    ├── schema.sql                    # Supabase 建表 + RLS + Realtime 初始化 SQL
+    └── functions/xiaozhi-ai/         # 小智设备协议 → 文本回复的中转 Edge Function
 ```
 
 ## 接下来接入 Supabase 的步骤

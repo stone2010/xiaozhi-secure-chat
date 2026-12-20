@@ -7,6 +7,7 @@ import {
 } from "./crypto.js";
 import { XiaoZhiAdapter, BRIDGE_PROTOCOL_SPEC } from "./adapters/xiaozhi-adapter.js";
 import { SupabaseAdapter } from "./adapters/supabase-adapter.js";
+import { XiaoZhiAIAdapter } from "./adapters/xiaozhi-ai-adapter.js";
 
 const STORAGE_CONFIG = "xz_link_config_v1";
 const STORAGE_MESSAGES = "xz_link_messages_v1";
@@ -53,6 +54,14 @@ let callMuted = false;
 
 const xiaozhi = new XiaoZhiAdapter(config);
 const supabase = new SupabaseAdapter();
+const xiaozhiAI = new XiaoZhiAIAdapter(
+  "https://bbfxexlojtsnbzlidnvg.supabase.co/functions/v1/xiaozhi-ai",
+  "sb_publishable_QeK3aWjo-8xWJkb52_Izqw_GnZABhLp",
+);
+
+// AI assistant state (kept in memory; this chat is not encrypted or persisted).
+let aiMessages = [];
+let aiBusy = false;
 
 // DOM shortcuts
 const $ = (id) => document.getElementById(id);
@@ -124,6 +133,15 @@ const els = {
   copyPassphraseBtn: $("copyPassphraseBtn"),
   protocolSpec: $("protocolSpec"),
   copyProtocolBtn: $("copyProtocolBtn"),
+  // AI assistant
+  openAiAssistantBtn: $("openAiAssistantBtn"),
+  aiModal: $("aiModal"),
+  closeAiModalBtn: $("closeAiModalBtn"),
+  aiChatLog: $("aiChatLog"),
+  aiComposer: $("aiComposer"),
+  aiInput: $("aiInput"),
+  aiSendBtn: $("aiSendBtn"),
+  aiStatus: $("aiStatus"),
   toast: $("toast"),
 };
 
@@ -696,6 +714,70 @@ async function initRuntime({ reloadMessages = false } = {}) {
   }
 }
 
+// ---------------- XiaoZhi AI Assistant ----------------
+
+function openAiAssistant() {
+  els.aiModal.hidden = false;
+  setSidebarOpen(false);
+  renderAiMessages();
+  els.aiInput.focus();
+}
+
+function closeAiAssistant() {
+  els.aiModal.hidden = true;
+}
+
+function renderAiMessages() {
+  const log = els.aiChatLog;
+  log.innerHTML = "";
+  if (!aiMessages.length) {
+    const welcome = document.createElement("div");
+    welcome.className = "ai-welcome";
+    welcome.textContent = "你好！我是小智，由 xiaozhi.me 免费模型驱动。可以跟我闲聊、问问题、让我帮忙出主意。";
+    log.appendChild(welcome);
+    return;
+  }
+  for (const item of aiMessages) {
+    const bubble = document.createElement("div");
+    bubble.className = `ai-msg ${item.role}`;
+    bubble.textContent = item.text;
+    log.appendChild(bubble);
+  }
+  requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
+}
+
+async function sendAiMessage(text) {
+  const trimmed = (text || "").trim();
+  if (!trimmed || aiBusy) return;
+
+  aiBusy = true;
+  els.aiInput.value = "";
+  els.aiInput.style.height = "auto";
+  els.aiSendBtn.disabled = true;
+  els.aiStatus.textContent = "小智思考中…";
+  aiMessages.push({ role: "user", text: trimmed });
+  renderAiMessages();
+
+  const typing = document.createElement("div");
+  typing.className = "ai-typing";
+  typing.textContent = "小智正在回复…";
+  els.aiChatLog.appendChild(typing);
+  els.aiChatLog.scrollTop = els.aiChatLog.scrollHeight;
+
+  try {
+    const reply = await xiaozhiAI.ask(trimmed);
+    aiMessages.push({ role: "bot", text: reply });
+  } catch (err) {
+    aiMessages.push({ role: "error", text: `连接失败：${err.message}` });
+  } finally {
+    aiBusy = false;
+    els.aiSendBtn.disabled = false;
+    els.aiStatus.textContent = "免费模型";
+    renderAiMessages();
+    els.aiInput.focus();
+  }
+}
+
 function bindEvents() {
   // Theme
   els.themeToggleBtn.addEventListener("click", toggleTheme);
@@ -834,6 +916,35 @@ function bindEvents() {
     localStorage.removeItem(STORAGE_MESSAGES);
     await seedDemoMessages();
     showToast("已清空本地记录并重置欢迎消息");
+  });
+
+  // AI assistant
+  els.openAiAssistantBtn.addEventListener("click", openAiAssistant);
+  els.closeAiModalBtn.addEventListener("click", closeAiAssistant);
+  els.aiModal.addEventListener("click", (e) => {
+    if (e.target === els.aiModal) closeAiAssistant();
+  });
+  els.aiComposer.addEventListener("submit", (e) => {
+    e.preventDefault();
+    sendAiMessage(els.aiInput.value);
+  });
+  els.aiInput.addEventListener("input", () => {
+    els.aiInput.style.height = "auto";
+    els.aiInput.style.height = `${Math.min(els.aiInput.scrollHeight, 120)}px`;
+  });
+  els.aiInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      els.aiComposer.requestSubmit();
+    }
+  });
+
+  // Escape closes any overlay
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!els.aiModal.hidden) closeAiAssistant();
+    else if (!els.settingsModal.hidden) closeSettings();
+    else if (!els.callOverlay.hidden) closeCallOverlay();
   });
 }
 

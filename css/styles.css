@@ -1371,3 +1371,148 @@ code {
     font-size: 12px;
   }
 }
+
+/* XiaoZhi AI Assistant */
+.nav-badge.ai {
+  background: var(--g-yellow-soft);
+  color: #8a6100;
+}
+
+.ai-modal-card {
+  max-width: 620px;
+  height: min(78dvh, 680px);
+}
+
+.ai-status {
+  margin-left: auto;
+  margin-right: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--g-green-soft);
+  color: var(--g-green);
+}
+
+.ai-chat-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--bg-app);
+}
+
+.ai-welcome {
+  align-self: center;
+  max-width: 88%;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+
+.ai-msg {
+  max-width: 84%;
+  padding: 10px 14px;
+  border-radius: 18px;
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.ai-msg.bot {
+  align-self: flex-start;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-bottom-left-radius: 6px;
+  color: var(--text-primary);
+}
+
+.ai-msg.user {
+  align-self: flex-end;
+  background: var(--g-blue);
+  color: #fff;
+  border-bottom-right-radius: 6px;
+}
+
+.ai-msg.error {
+  align-self: center;
+  background: var(--g-red-soft);
+  color: var(--g-red);
+  font-size: 12.5px;
+  border-radius: 12px;
+}
+
+.ai-typing {
+  align-self: flex-start;
+  font-size: 12px;
+  color: var(--text-secondary);
+  padding: 6px 4px;
+}
+
+.ai-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.ai-composer textarea {
+  flex: 1;
+  resize: none;
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  background: var(--bg-app);
+  color: var(--text-primary);
+  padding: 10px 14px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  max-height: 120px;
+  outline: none;
+}
+
+.ai-composer textarea:focus {
+  border-color: var(--g-blue);
+}
+
+.ai-composer .send-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ai-note {
+  padding: 0 20px 14px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  background: var(--bg-surface);
+}
+
+@media (max-width: 860px) {
+  .ai-modal-card {
+    height: 88dvh;
+  }
+
+  .ai-chat-log {
+    padding: 12px 14px;
+  }
+
+  .ai-composer {
+    padding: 10px 14px;
+  }
+
+  .ai-note {
+    padding: 0 14px 12px;
+  }
+}
